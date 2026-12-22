@@ -7,6 +7,9 @@ import { Button } from "../ui/button";
 import { Field, selectCls } from "./FormControls";
 import { getIndustria } from "../../config/permisos";
 import { normIdent } from "../../config/pacientes";
+import { TEXTO_VERBAL, TEXTO_URGENCIA, textoEscrito, VERSION_TEXTOS } from "../../config/textosConsentimiento";
+import { FirmaPantalla } from "./FirmaPantalla";
+import { FirmaPorQR } from "./FirmaPorQR";
 
 /* ════════════════════════════════════════════════════════════
    Campos compartidos por los formularios de atención médica y
@@ -549,36 +552,82 @@ export function CampoVendajes({ value = [], onChange }) {
 }
 
 /* ── Consentimiento del paciente (Ley 21.719) ─────────────────
-   Obligatorio antes de guardar, salvo triaje ROJO: ahí se guarda
-   como "pendiente" para completarlo después. */
-export const CONSENTIMIENTO_INICIAL = { otorgado: false, quien: "paciente", tutor: "" };
-export const faltaConsentimiento = (form) =>
-  !form?.consentimiento?.otorgado && form?.codigo_triaje !== "ROJO";
+   No bloquea la atención: es un aviso que se mantiene visible hasta
+   que el profesional marca cómo consintió el paciente (verbal, firma
+   para procedimientos, o urgencia sin consentimiento). Si se guarda sin
+   marcarlo, queda registrado como "pendiente". */
+export const CONSENTIMIENTO_INICIAL = { modalidad: "verbal", otorgado: false, quien: "paciente", tutor: "", procedimiento: "", firma_png: null, solicitud_id: null };
 
-export function CampoConsentimiento({ value, onChange }) {
-  const c = value || CONSENTIMIENTO_INICIAL;
+export const consentimientoListo = (c) => {
+  if (!c) return false;
+  if (c.modalidad === "urgencia") return true;
+  if (c.modalidad === "escrito") return !!c.firma_png && !!(c.procedimiento || "").trim();
+  return !!c.otorgado;
+};
+export const faltaConsentimiento = (form) => !consentimientoListo(form?.consentimiento);
+
+const textoDe = (c) => c.modalidad === "escrito" ? textoEscrito(c.procedimiento) : c.modalidad === "urgencia" ? TEXTO_URGENCIA : TEXTO_VERBAL;
+
+export function CampoConsentimiento({ value, onChange, eventoId, pacienteNombre, token }) {
+  const c = { ...CONSENTIMIENTO_INICIAL, ...(value || {}) };
+  const listo = consentimientoListo(c);
+  const set = (cambios) => onChange({ ...c, ...cambios });
+  const opcion = (id, txt) => (
+    <button key={id} type="button" aria-pressed={c.modalidad === id} onClick={() => set({ modalidad: id })}
+      style={{ minHeight: 36, padding: "4px 10px", borderRadius: 4, fontSize: 13, border: `1px solid ${c.modalidad === id ? C.accent : C.border}`, background: c.modalidad === id ? C.accentDim : C.surface, color: c.modalidad === id ? C.accent : C.text, fontWeight: c.modalidad === id ? 600 : 400 }}>
+      {txt}
+    </button>
+  );
+  const fuerte = c.modalidad === "escrito" && !listo;
   return (
-    <div style={{ border: `1px solid ${C.border}`, borderRadius: 4, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, color: C.text, cursor: "pointer" }}>
-        <input type="checkbox" checked={!!c.otorgado} onChange={e => onChange({ ...c, otorgado: e.target.checked })} style={{ width: 20, height: 20, marginTop: 1 }} />
-        <span>El paciente {c.quien === "tutor" ? "(a través de su tutor) " : ""}autoriza la atención y el registro de sus datos de salud.</span>
-      </label>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13, color: C.textMuted }}>
-        <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <input type="checkbox" checked={c.quien === "tutor"} onChange={e => onChange({ ...c, quien: e.target.checked ? "tutor" : "paciente" })} />
-          Lo autoriza un tutor
-        </label>
-        {c.quien === "tutor" && (
-          <Input value={c.tutor || ""} onChange={e => onChange({ ...c, tutor: e.target.value })} placeholder="Nombre del tutor" style={{ maxWidth: 240 }} />
-        )}
+    <section aria-label="Consentimiento del paciente" style={{ border: `1px solid ${listo ? C.border : (fuerte ? C.red : C.yellow)}`, borderRadius: 4, background: listo ? C.surface : (fuerte ? C.redDim : C.yellowDim), padding: "10px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
+      <p role={listo ? undefined : "alert"} style={{ margin: 0, fontSize: 14, fontWeight: 600, color: listo ? C.green : (fuerte ? C.red : C.yellow) }}>
+        {listo ? "Consentimiento registrado" : fuerte ? "Este procedimiento necesita la firma del paciente" : "Pregúntale al paciente si acepta la atención y el registro de sus datos"}
+      </p>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {opcion("verbal", "Verbal")}{opcion("escrito", "Procedimiento con firma")}{opcion("urgencia", "Urgencia, sin consentimiento")}
       </div>
-    </div>
+
+      {c.modalidad === "verbal" && (
+        <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, color: C.text, cursor: "pointer" }}>
+          <input type="checkbox" checked={!!c.otorgado} onChange={e => set({ otorgado: e.target.checked })} style={{ width: 20, height: 20, marginTop: 1 }} />
+          <span>{TEXTO_VERBAL}</span>
+        </label>
+      )}
+
+      {c.modalidad === "escrito" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <Input value={c.procedimiento} onChange={e => set({ procedimiento: e.target.value })} placeholder="Procedimiento (ej: sutura de herida en ceja)" />
+          <p style={{ margin: 0, fontSize: 13, color: C.textMuted }}>{textoEscrito(c.procedimiento)}</p>
+          {c.firma_png
+            ? <div style={{ display: "flex", alignItems: "center", gap: 10 }}><img src={c.firma_png} alt="Firma del paciente" style={{ height: 60, background: "#fff", border: `1px solid ${C.border}` }} /><button type="button" onClick={() => set({ firma_png: null, solicitud_id: null })} style={{ border: "none", background: "none", color: C.accent, fontWeight: 600 }}>Firmar de nuevo</button></div>
+            : <>
+                <FirmaPantalla onChange={png => set({ firma_png: png })} />
+                <FirmaPorQR texto={textoEscrito(c.procedimiento)} version={VERSION_TEXTOS} procedimiento={c.procedimiento} pacienteNombre={pacienteNombre} eventoId={eventoId} token={token}
+                  onFirmado={({ solicitud_id, firma_png }) => set({ firma_png, solicitud_id })} />
+              </>}
+        </div>
+      )}
+
+      {c.modalidad === "urgencia" && <p style={{ margin: 0, fontSize: 13, color: C.textMuted }}>{TEXTO_URGENCIA}</p>}
+
+      {c.modalidad !== "urgencia" && (
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13, color: C.textMuted }}>
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input type="checkbox" checked={c.quien === "tutor"} onChange={e => set({ quien: e.target.checked ? "tutor" : "paciente" })} />
+            Consiente un tutor
+          </label>
+          {c.quien === "tutor" && <Input value={c.tutor || ""} onChange={e => set({ tutor: e.target.value })} placeholder="Nombre del tutor" style={{ maxWidth: 240 }} />}
+        </div>
+      )}
+    </section>
   );
 }
 
 /** Registra el consentimiento después de guardar la atención. Si falla no bloquea la atención. */
 export async function guardarConsentimiento(form, token) {
-  const c = form?.consentimiento || CONSENTIMIENTO_INICIAL;
+  const c = { ...CONSENTIMIENTO_INICIAL, ...(form?.consentimiento || {}) };
+  const listo = consentimientoListo(c);
   const ident = normIdent(form?.tipo_identificacion === "pasaporte" ? form?.paciente_pasaporte : form?.paciente_rut);
   try {
     await sb("consentimientos", {
@@ -587,9 +636,15 @@ export async function guardarConsentimiento(form, token) {
       body: JSON.stringify({
         identificacion: ident || null,
         evento_id: form?.evento_id || null,
-        otorgado: !!c.otorgado,
-        quien_firma: c.otorgado ? (c.quien === "tutor" ? "tutor" : "paciente") : "pendiente",
+        modalidad: c.modalidad,
+        otorgado: listo && c.modalidad !== "urgencia",
+        quien_firma: !listo ? "pendiente" : c.modalidad === "urgencia" ? "urgencia" : (c.quien === "tutor" ? "tutor" : "paciente"),
         nombre_tutor: c.quien === "tutor" ? (c.tutor || "").trim() || null : null,
+        procedimiento: c.modalidad === "escrito" ? (c.procedimiento || "").trim() || null : null,
+        texto: textoDe(c),
+        texto_version: VERSION_TEXTOS,
+        firma_png: c.modalidad === "escrito" ? c.firma_png : null,
+        solicitud_id: c.solicitud_id || null,
       }),
     }, token);
   } catch (_) { /* sin bloquear */ }

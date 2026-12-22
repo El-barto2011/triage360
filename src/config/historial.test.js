@@ -21,10 +21,12 @@ describe("historial unificado del paciente", () => {
 });
 
 describe("consentimiento", () => {
-  test("es obligatorio salvo en triaje ROJO", () => {
-    expect(faltaConsentimiento({ consentimiento: CONSENTIMIENTO_INICIAL, codigo_triaje: "VERDE" })).toBe(true);
-    expect(faltaConsentimiento({ consentimiento: CONSENTIMIENTO_INICIAL, codigo_triaje: "ROJO" })).toBe(false);
-    expect(faltaConsentimiento({ consentimiento: { ...CONSENTIMIENTO_INICIAL, otorgado: true } })).toBe(false);
+  test("queda listo con casilla verbal, con firma en procedimientos o marcando urgencia", () => {
+    expect(faltaConsentimiento({ consentimiento: CONSENTIMIENTO_INICIAL })).toBe(true);
     expect(faltaConsentimiento({})).toBe(true);
+    expect(faltaConsentimiento({ consentimiento: { ...CONSENTIMIENTO_INICIAL, otorgado: true } })).toBe(false);
+    expect(faltaConsentimiento({ consentimiento: { ...CONSENTIMIENTO_INICIAL, modalidad: "escrito", procedimiento: "Sutura" } })).toBe(true);
+    expect(faltaConsentimiento({ consentimiento: { ...CONSENTIMIENTO_INICIAL, modalidad: "escrito", procedimiento: "Sutura", firma_png: "data:image/png;base64,AA" } })).toBe(false);
+    expect(faltaConsentimiento({ consentimiento: { ...CONSENTIMIENTO_INICIAL, modalidad: "urgencia" } })).toBe(false);
   });
 });

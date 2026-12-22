@@ -126,8 +126,13 @@ export function VistaAtencionesEnfermeria({ usuario }) {
       return;
     }
     if (faltaConsentimiento(form)) {
-      toast({ title: "Falta el consentimiento", description: "Marca que el paciente (o su tutor) autoriza la atención. En triaje ROJO puedes completarlo después.", variant: "warning" });
-      return;
+      const seguirSin = await confirmDialog({
+        title: "Falta el consentimiento",
+        description: "No marcaste cómo consintió el paciente. Si guardas igual, la atención queda registrada con el consentimiento pendiente.",
+        confirmText: "Guardar igual",
+        cancelText: "Volver a la ficha",
+      });
+      if (!seguirSin) return;
     }
     const esPasaporte = form.tipo_identificacion === "pasaporte";
     if (!esPasaporte && form.paciente_rut && !validarRut(form.paciente_rut)) {
@@ -352,6 +357,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-5 py-2">
+            <CampoConsentimiento value={form.consentimiento} onChange={v => setForm(f => ({ ...f, consentimiento: v }))} eventoId={form.evento_id} pacienteNombre={form.paciente_nombre} token={usuario?.token} />
             {/* Fecha + Hora */}
             <div className="grid grid-cols-2 gap-4">
               <Field label="Fecha de Atención" required>
@@ -491,7 +497,6 @@ export function VistaAtencionesEnfermeria({ usuario }) {
             )}
 
             <CampoVendajes value={form.vendajes} onChange={v => setForm(f => ({ ...f, vendajes: v }))} />
-            <CampoConsentimiento value={form.consentimiento} onChange={v => setForm(f => ({ ...f, consentimiento: v }))} />
             <HistorialResumen items={historialPaciente} ficha={pacienteFicha} />
 
             <div className="flex justify-end gap-2 pt-2">

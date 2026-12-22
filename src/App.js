@@ -7,6 +7,7 @@ import { useIsMobile } from "./hooks/useIsMobile";
 
 import { Login } from "./components/auth/Login";
 import { RecuperarPassword } from "./components/auth/RecuperarPassword";
+import { FirmarConsentimiento } from "./components/auth/FirmarConsentimiento";
 import { leerRecuperacion } from "./config/password";
 import { SinPermiso } from "./components/common/SinPermiso";
 import { Dashboard } from "./components/dashboard/Dashboard";
@@ -194,6 +195,9 @@ export default function App() {
       });
   }, [usuario]);
 
+  // Firma de consentimiento desde el celular del paciente (QR): página pública, sin sesión
+  const solicitudFirma = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("firmar") : null;
+  if (solicitudFirma && /^[0-9a-f-]{36}$/i.test(solicitudFirma)) return <FirmarConsentimiento solicitudId={solicitudFirma} />;
   if (recuperacion) return <RecuperarPassword recuperacion={recuperacion} onTerminar={terminarRecuperacion} />;
   if (restaurando) return null; // evita parpadeo del login mientras se restaura la sesión
   if (!usuario) return <Login onLogin={handleLogin} aviso={avisoLogin} />;
