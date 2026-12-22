@@ -5,6 +5,8 @@ import { PROFESIONES } from "../../config/permisos";
 import { useEvento } from "../common/SelectorEvento";
 import { momentoAtencion, horaDeAtencion, fechaCortaAtencion } from "../../config/fechas";
 
+export const TABLA_POR_TIPO = { "Médica": "atenciones_medicas", "Kinesiología": "atenciones_kinesiologia", "Masoterapia": "fichas_masoterapia" };
+
 export function VistaAtenciones({ usuario, industria }) {
   const [atenciones, setAtenciones] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -12,6 +14,15 @@ export function VistaAtenciones({ usuario, industria }) {
   const [filtroProfesion, setFiltroProfesion] = useState("Todas");
   const [fichaVer, setFichaVer] = useState(null);
   const { eventoActual, eventos: eventosGlobal } = useEvento();
+
+  // Abrir una ficha queda registrado (quién, cuándo y qué paciente), igual que el historial
+  const verFicha = (a) => {
+    setFichaVer(a);
+    const tabla = TABLA_POR_TIPO[a.tipo_atencion];
+    if (tabla && a.id) {
+      sb("rpc/fn_registrar_lectura_ficha", { method: "POST", body: JSON.stringify({ p_tabla: tabla, p_id: a.id }), _silent: true }, usuario?.token);
+    }
+  };
 
   // Cargar TODAS las atenciones (médicas, kines, masoterapia)
   useEffect(() => {
@@ -167,7 +178,7 @@ export function VistaAtenciones({ usuario, industria }) {
                   <td style={{ ...S.td, whiteSpace: "nowrap" }}>
                     <button
                       style={{ ...S.btn("ghost"), padding: "10px 14px", fontSize: 12, minHeight: 44 }}
-                      onClick={() => setFichaVer(a)}
+                      onClick={() => verFicha(a)}
                     >
                       Ver
                     </button>

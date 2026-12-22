@@ -152,6 +152,8 @@ export function mensajeError(status, bodyText, method) {
   if (code === "23514") return detalle
     ? `Valor fuera de rango: ${detalle}`
     : "Un valor ingresado está fuera del rango permitido.";
+  // Reglas propias de TRIAGE360 (ficha de otro profesional, precios): mostrar el texto de la base
+  if (code === "42501" && /ficha|precio/i.test(detalle)) return detalle;
   if (code === "42501" || status === 403) return "No tienes permiso para realizar esta acción.";
 
   // Estados HTTP

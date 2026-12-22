@@ -7,6 +7,10 @@ import { AccesosFichas } from "./AccesosFichas";
 const TABLA_META = {
   equipos_evento:             { label: "Eventos",            color: C.blue   },
   atenciones_medicas:         { label: "Atenciones Médicas", color: C.red    },
+  atenciones_kinesiologia:    { label: "Kinesiología",       color: C.green  },
+  fichas_masoterapia:         { label: "Masoterapia",        color: C.purple },
+  atenciones_masoterapia_masiva: { label: "Masoterapia masiva", color: C.purple },
+  administracion_medicamentos:{ label: "Administración de medicamentos", color: C.orange },
   contenedores_medicamentos:  { label: "Stock Carros",       color: C.orange },
   medicamentos:               { label: "Medicamentos",       color: C.purple },
   perfiles:                   { label: "Usuarios",           color: C.green  },
@@ -18,8 +22,33 @@ const ACCION_LABEL = { INSERT: "Creación", UPDATE: "Modificación", DELETE: "El
 
 const TABLAS_TODAS = Object.keys(TABLA_META);
 
+/* ── Fichas clínicas: quién la creó, modificó o eliminó y qué campos cambió ── */
+const ETIQUETA_CAMPO = {
+  diagnostico: "diagnóstico", tratamiento: "tratamiento", observaciones: "observaciones", motivo_consulta: "motivo",
+  estado_atencion: "estado", medico_id: "médico tratante", medicamentos_prescritos: "medicamentos", insumos_medico: "insumos",
+  insumos_usados: "insumos", deleted_at: "anulación", administracion_completada: "administración completada",
+  evaluacion_inicial: "evaluación", tratamiento_realizado: "tratamiento", recomendaciones: "recomendaciones",
+};
+const IGNORAR = new Set(["updated_at", "estado_cambio_at", "medico_nombre"]);
+
+export function camposCambiados(log) {
+  const claves = Object.keys(log.datos_nuevos || {}).filter(k => !IGNORAR.has(k));
+  return claves.map(k => ETIQUETA_CAMPO[k] || k.replace(/_/g, " "));
+}
+
+export function describirFicha(log) {
+  const tipo = TABLA_META[log.tabla]?.label || log.tabla;
+  const quien = log.descripcion || log.datos_nuevos?.paciente_nombre || log.datos_anteriores?.paciente_nombre || "";
+  const sufijo = `${tipo}${log.registro_id ? ` #${log.registro_id}` : ""}${quien ? ` — ${quien}` : ""}`;
+  if (log.accion === "INSERT") return `Ficha creada: ${sufijo}`;
+  if (log.accion === "DELETE") return `Ficha eliminada: ${sufijo}`;
+  if (log.datos_nuevos?.deleted_at && !log.datos_anteriores?.deleted_at) return `Ficha anulada: ${sufijo}`;
+  const campos = camposCambiados(log);
+  return `Ficha modificada: ${sufijo}${campos.length ? ` (${campos.join(", ")})` : ""}`;
+}
+
 /* ── Descripción legible de cada log ─────────────────────── */
-function describir(log) {
+export function describir(log) {
   const n = log.datos_nuevos;
   const o = log.datos_anteriores;
   switch (log.tabla) {
@@ -40,12 +69,12 @@ function describir(log) {
        .map(([k]) => k);
       return `Equipo de "${nombre}" modificado${cambiosEquipo.length ? ` (${cambiosEquipo.join(", ")})` : ""}`;
     }
-    case "atenciones_medicas": {
-      const paciente = n?.paciente_nombre || o?.paciente_nombre || "?";
-      if (log.accion === "DELETE") return `Atención eliminada — ${paciente}`;
-      if (n?.deleted_at && !o?.deleted_at) return `Atención anulada (soft-delete) — ${paciente}`;
-      return `Atención modificada — ${paciente}`;
-    }
+    case "atenciones_medicas":
+    case "atenciones_kinesiologia":
+    case "fichas_masoterapia":
+    case "atenciones_masoterapia_masiva":
+    case "administracion_medicamentos":
+      return describirFicha(log);
     case "contenedores_medicamentos": {
       const insumo = n?.nombre_insumo || o?.nombre_insumo || "?";
       const carro  = n?.nombre        || o?.nombre        || "?";
