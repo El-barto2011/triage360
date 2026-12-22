@@ -1,4 +1,4 @@
-import { enqueue, getAll, remove, esEncolable, esRpcEncolable, conClientUuid, endpointIdempotente } from "./offlineQueue";
+import { enqueue, remove, esEncolable, esRpcEncolable, conClientUuid, endpointIdempotente, pendientesDe, descartarDe, setUsuarioCola } from "./offlineQueue";
 import { esCacheable, guardarLectura, leerLectura, limpiarCacheLectura } from "./cacheLectura";
 
 export const SUPABASE_URL = "https://dnlvzwrujosuckdzmffx.supabase.co";
@@ -40,6 +40,7 @@ export const saveSession = (data) => {
   };
   _persist();
   _scheduleRefresh();
+  setUsuarioCola(usuarioActual());
 };
 
 export const clearSession = () => {
@@ -47,11 +48,25 @@ export const clearSession = () => {
   if (_refreshTimer) clearTimeout(_refreshTimer);
   _persist();
   limpiarCacheLectura();   // al salir no quedan copias locales de catálogos ni eventos
+  setUsuarioCola(null);
 };
 
 const REINTENTO_SIN_RED_MS = 30000;
 
 export const getToken = () => _session?.access_token || null;
+
+/** id del usuario de la sesión activa (claim `sub` del token), o null. */
+export const usuarioActual = () => {
+  const t = _session?.access_token;
+  if (!t) return null;
+  try {
+    let p = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (p.length % 4) p += "=";
+    return JSON.parse(atob(p))?.sub || null;
+  } catch (_) {
+    return null;
+  }
+};
 
 export const refreshSession = async () => {
   if (_refreshing) return _refreshing;           // ya hay un refresh en curso
@@ -105,11 +120,13 @@ export const restoreSession = async () => {
   // Si vence en menos de 5 min (o ya venció), renovar de inmediato
   if (!_session.expires_at || _session.expires_at * 1000 - Date.now() < 5 * 60 * 1000) {
     const renovada = await refreshSession();
+    setUsuarioCola(usuarioActual());
     // Sin red la renovación no se pudo intentar: se abre igual con la sesión guardada
     // (las escrituras quedan en la cola offline y la sesión se renueva al reconectar).
     return renovada || _session;
   }
   _scheduleRefresh();
+  setUsuarioCola(usuarioActual());
   return _session;
 };
 
@@ -189,7 +206,7 @@ export const sb = async (endpoint, options = {}, token = null, _retry = true) =>
     // ── Cola offline: si es una creación de atención, guardar local y reintentar al reconectar ──
     if (esEncolable(endpoint, options.method) && options.body) {
       try {
-        await enqueue({ endpoint, body: options.body });
+        await enqueue({ endpoint, body: options.body, user_id: usuarioActual() });
         if (typeof window !== "undefined" && window.__toastOffline) {
           window.__toastOffline("Sin conexión — atención guardada localmente, se sincronizará al reconectar");
         }
@@ -204,7 +221,7 @@ export const sb = async (endpoint, options = {}, token = null, _retry = true) =>
     // ── Descuento de stock sin red: se encola detrás de su atención y se aplica al reconectar ──
     if (esRpcEncolable(endpoint, options.method) && options.body) {
       try {
-        await enqueue({ endpoint, body: options.body, rpc: true });
+        await enqueue({ endpoint, body: options.body, rpc: true, user_id: usuarioActual() });
         return [{ __offline: true }];
       } catch (e) {
         console.error("No se pudo encolar el descuento de stock:", e);
@@ -224,17 +241,19 @@ export const sb = async (endpoint, options = {}, token = null, _retry = true) =>
 
 /* ════════════════════════════════════════════════════════════
    REPLAY DE LA COLA OFFLINE
-   Reintenta secuencialmente las escrituras encoladas. Se detiene
-   al primer fallo (probablemente sigue sin red). Devuelve
-   { enviados, pendientes }.
+   Reintenta secuencialmente las escrituras encoladas DEL USUARIO
+   CONECTADO (las de otros usuarios del mismo equipo se saltan y se
+   conservan). Se detiene al primer fallo (probablemente sigue sin
+   red). Devuelve { enviados, pendientes } del usuario conectado.
    ════════════════════════════════════════════════════════════ */
 let _flushing = false;
 export const flushOfflineQueue = async () => {
   if (_flushing) return { enviados: 0, pendientes: null };
   _flushing = true;
   let enviados = 0;
+  const uid = usuarioActual();
   try {
-    const pendientes = await getAll();
+    const pendientes = await pendientesDe(uid);
     // Tras horas sin señal el token está vencido: renovarlo antes de reenviar
     if (pendientes.length > 0 && _session?.expires_at && _session.expires_at * 1000 - Date.now() < 60 * 1000) {
       await refreshSession();
@@ -266,7 +285,7 @@ export const flushOfflineQueue = async () => {
         break; // 401/5xx: reintentar más tarde
       }
     }
-    const restantes = await getAll();
+    const restantes = await pendientesDe(uid);
     if (enviados > 0 && typeof window !== "undefined" && window.__toastOffline) {
       window.__toastOffline(`${enviados} atención(es) sincronizada(s)${restantes.length ? `, ${restantes.length} pendiente(s)` : ""}`);
     }
@@ -275,6 +294,31 @@ export const flushOfflineQueue = async () => {
     _flushing = false;
   }
 };
+
+/* ════════════════════════════════════════════════════════════
+   CIERRE DE SESIÓN CON PENDIENTES
+   Antes de salir se intenta enviar lo pendiente del usuario (con
+   tope de tiempo). Devuelve lo que sigue sin enviar para que la UI
+   bloquee la salida; descartar solo ocurre si el usuario lo confirma.
+   ════════════════════════════════════════════════════════════ */
+export const prepararCierreSesion = async (timeoutMs = 10000) => {
+  const uid = usuarioActual();
+  const resumen = (items) => ({
+    pendientes: items.length,
+    atenciones: items.filter((i) => !i.rpc).length,
+  });
+  if ((await pendientesDe(uid)).length === 0) return resumen([]);
+  let timer;
+  await Promise.race([
+    flushOfflineQueue(),
+    new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); }),
+  ]);
+  clearTimeout(timer);
+  return resumen(await pendientesDe(uid));
+};
+
+/** Descarta SOLO los pendientes del usuario conectado (requiere confirmación previa en la UI). */
+export const descartarPendientesUsuario = async () => descartarDe(usuarioActual());
 
 // Auto-sincronizar al recuperar conexión
 if (typeof window !== "undefined") {
