@@ -159,9 +159,13 @@ describe("Formularios de atención", () => {
     expect(screen.getByRole("button", { name: "En espera" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pasap." }));
     expect(screen.getByPlaceholderText("AB1234567")).toBeInTheDocument();
-    await waitFor(() => expect(document.querySelector('#dl-insumos-evento-enf option[value="Gasa estéril"]')).not.toBeNull());
+    // insumos: buscador con los insumos del carro asignado al evento
+    fireEvent.click(screen.getByRole("button", { name: /^Agregar$/ }));
+    const buscador = (await screen.findAllByPlaceholderText("Buscar insumo…"))[0];
+    fireEvent.focus(buscador);
+    expect(await screen.findByText("Gasa estéril")).toBeInTheDocument();
     // el evento tiene asignado solo el Carro 1: no se ofrecen insumos de otros carros
-    expect(document.querySelector('#dl-insumos-evento-enf option[value="Suero fisiológico"]')).toBeNull();
+    expect(screen.queryByText("Suero fisiológico")).toBeNull();
   });
 
   test("enfermería: motivo de un toque, signos vitales plegados en verde y abiertos en rojo, plantilla aplicada", async () => {
