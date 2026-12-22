@@ -21,8 +21,7 @@ import {
   EstadoPaciente, IdentificacionPaciente, useInsumosEvento, InsumoCombobox, CantidadInput, estadoAtencionInfo, 
   MotivosRapidos, CamposExtra, CampoAlergias, SignosVitales, CamposDerivacion, PlantillasAtencion,
   aplicarPlantilla, faltanSignosVitales, limpiarExtra, limpiarDerivacion, resumenDerivacion, horaAhora, SIN_ALERGIAS,
-  CampoConsentimiento, CONSENTIMIENTO_INICIAL, faltaConsentimiento, guardarConsentimiento, CampoVendajes,
-} from "../common/CamposAtencion";
+  CampoConsentimiento, CONSENTIMIENTO_INICIAL, faltaConsentimiento, guardarConsentimiento, CampoVendajes, etiquetaCampo } from "../common/CamposAtencion";
 import { IngresoRapido, BotonIngresoRapido } from "./IngresoRapido";
 import { fechaLocal, hoyLocal, momentoAtencion, fechaDeAtencion, horaDeAtencion, fechaCortaAtencion } from "../../config/fechas";
 
@@ -702,7 +701,7 @@ export function VistaAtencionesMedicas({ usuario, carros }) {
               {(form.alergias || form.derivacion || Object.keys(form.datos_extra || {}).length > 0) && (
                 <div className="rounded-lg p-3 text-xs space-y-1" style={{ background: C.surface2 }}>
                   {form.alergias && <p><strong style={{ color: form.alergias === SIN_ALERGIAS ? C.textMuted : C.red }}>Alergias:</strong> {form.alergias}</p>}
-                  {Object.entries(form.datos_extra || {}).map(([k, v]) => <p key={k}><strong>{k}:</strong> {String(v)}</p>)}
+                  {Object.entries(form.datos_extra || {}).map(([k, v]) => <p key={k}><strong>{etiquetaCampo(k)}:</strong> {String(v)}</p>)}
                   {form.derivacion && <p><strong style={{ color: "#3b82f6" }}>Derivación:</strong> {resumenDerivacion(form.derivacion) || "registrada"}</p>}
                 </div>
               )}

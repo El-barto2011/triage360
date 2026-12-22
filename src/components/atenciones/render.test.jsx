@@ -146,7 +146,7 @@ describe("Cola de Triaje", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dejar en espera" }));
     await waitFor(() => {
       const post = mockSb.mock.calls.find(c => c[1]?.method === "POST");
-      expect(JSON.parse(post[1].body)).toMatchObject({ paciente_nombre: "Dorsal 88", codigo_triaje: "ROJO", es_emergencia: true });
+      expect(JSON.parse(post[1].body)).toMatchObject({ paciente_nombre: "Competidor N° 88", codigo_triaje: "ROJO", es_emergencia: true });
     });
   });
 });

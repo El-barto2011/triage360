@@ -44,7 +44,7 @@ export function IngresoRapido({ abierto, onCerrar, usuario, eventos = [], evento
 
   const evento = eventos.find(e => String(e.id) === String(f.evento_id));
   const falta = !evento ? "Elige el evento"
-    : !(f.nombre.trim() || f.dorsal.trim()) ? (usaDorsal ? "Escribe el nombre o el dorsal" : "Escribe el nombre")
+    : !(f.nombre.trim() || f.dorsal.trim()) ? (usaDorsal ? "Escribe el nombre o el n° de competidor" : "Escribe el nombre")
     : !f.codigo ? "Elige el color de triaje"
     : !f.motivo.trim() ? "Indica el motivo"
     : null;
@@ -58,7 +58,7 @@ export function IngresoRapido({ abierto, onCerrar, usuario, eventos = [], evento
       ...(prof === "Médico"      ? { medico_id:     usuario.id, medico_nombre:     nombreProf } : {}),
       ...(prof === "Enfermero/a" ? { enfermero_id:  usuario.id, enfermero_nombre:  nombreProf } : {}),
       ...(prof === "Paramédico"  ? { paramedico_id: usuario.id, paramedico_nombre: nombreProf } : {}),
-      paciente_nombre: f.nombre.trim() || `Dorsal ${f.dorsal.trim()}`,
+      paciente_nombre: f.nombre.trim() || `Competidor N° ${f.dorsal.trim()}`,
       tipo_identificacion: "rut",
       evento_id: evento.id,
       evento: evento.nombre_evento,
@@ -117,7 +117,7 @@ export function IngresoRapido({ abierto, onCerrar, usuario, eventos = [], evento
               </Field>
             </div>
             {usaDorsal && (
-              <Field label="Dorsal">
+              <Field label="N° de competidor">
                 <Input inputMode="numeric" value={f.dorsal} onChange={e => setF(x => ({ ...x, dorsal: e.target.value }))} placeholder="Nº" />
               </Field>
             )}
