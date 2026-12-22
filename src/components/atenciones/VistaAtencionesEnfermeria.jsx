@@ -10,14 +10,21 @@ import { Badge } from "../ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Separator } from "../ui/separator";
 import { cn } from "../../lib/utils";
-import { Stethoscope, Plus, X, ClipboardList, Heart } from "lucide-react";
+import { Stethoscope, Plus, X, ClipboardList } from "lucide-react";
 import { toast } from "../ui/use-toast";
 import { useEvento } from "../common/SelectorEvento";
-import { fetchPaciente, identFilter, validarRut } from "../../config/pacientes";
+import { fetchPaciente, fetchHistorialUnificado, validarRut } from "../../config/pacientes";
+import { HistorialResumen } from "../common/HistorialResumen";
 import { confirmDialog } from "../ui/confirm";
 import { selectCls, Field } from "../common/FormControls";
-import { EstadoPaciente, IdentificacionPaciente, useInsumosEvento, DatalistInsumos } from "../common/CamposAtencion";
-import { fechaLocal, hoyLocal } from "../../config/fechas";
+import {
+  EstadoPaciente, IdentificacionPaciente, useInsumosEvento, InsumoCombobox, CantidadInput, 
+  MotivosRapidos, CamposExtra, CampoAlergias, SignosVitales, CamposDerivacion, PlantillasAtencion,
+  aplicarPlantilla, faltanSignosVitales, limpiarExtra, limpiarDerivacion, resumenDerivacion, horaAhora, SIN_ALERGIAS,
+  CampoConsentimiento, CONSENTIMIENTO_INICIAL, faltaConsentimiento, guardarConsentimiento, CampoVendajes,
+} from "../common/CamposAtencion";
+import { IngresoRapido, BotonIngresoRapido } from "./IngresoRapido";
+import { fechaLocal, hoyLocal, momentoAtencion, fechaDeAtencion, horaDeAtencion, fechaCortaAtencion } from "../../config/fechas";
 
 const TRIAJE = [
   { codigo: "VERDE",    color: "#10b981", emoji: "🟢", label: "VERDE",    espera: 60   },
@@ -44,6 +51,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
   const [pacienteFicha, setPacienteFicha]   = useState(null);
 
   const { eventoActual } = useEvento();
+  const [rapido, setRapido] = useState(false);                       // diálogo de ingreso rápido
   const insumosEvento = useInsumosEvento(eventos.find(e => e.id === form.evento_id), usuario?.token);
 
   useEffect(() => { cargarDatos(); }, [usuario, eventoActual]);
@@ -72,8 +80,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
     const p = await fetchPaciente(sb, rut, usuario?.token);
     setPacienteFicha(p);
     if (p) setForm(f => ({ ...f, paciente_nombre: p.nombre || f.paciente_nombre, paciente_edad: p.edad ?? f.paciente_edad }));
-    const campo = tipo === "pasaporte" ? "paciente_pasaporte" : "paciente_rut";
-    const found = await sb(`atenciones_medicas?${identFilter(campo, rut)}&deleted_at=is.null&order=created_at.desc&limit=10`, {}, usuario?.token);
+    const found = await fetchHistorialUnificado(sb, rut, usuario?.token);
     setHistorialPaciente(found?.length > 0 ? found : []);
     if (found?.length > 0 && !p) setForm(f => ({ ...f, paciente_nombre: found[0].paciente_nombre, paciente_edad: found[0].paciente_edad }));
   };
@@ -89,6 +96,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
       evento: eventoPresel?.nombre_evento || "",
       evento_id: eventoPresel?.id || null,
       estado_atencion: "alta",
+      alergias: "", datos_extra: {}, derivacion: null, consentimiento: { ...CONSENTIMIENTO_INICIAL }, vendajes: [],
       motivo_consulta: "", diagnostico: "", tratamiento: "", observaciones: "",
       insumos_medico: [],
     });
@@ -117,6 +125,15 @@ export function VistaAtencionesEnfermeria({ usuario }) {
       toast({ title: "Campos requeridos", description: "Completa nombre del paciente, evento y motivo de consulta.", variant: "warning" });
       return;
     }
+    if (faltaConsentimiento(form)) {
+      const seguirSin = await confirmDialog({
+        title: "Falta el consentimiento",
+        description: "No marcaste cómo consintió el paciente. Si guardas igual, la atención queda registrada con el consentimiento pendiente.",
+        confirmText: "Guardar igual",
+        cancelText: "Volver a la ficha",
+      });
+      if (!seguirSin) return;
+    }
     const esPasaporte = form.tipo_identificacion === "pasaporte";
     if (!esPasaporte && form.paciente_rut && !validarRut(form.paciente_rut)) {
       const seguirRut = await confirmDialog({
@@ -127,6 +144,17 @@ export function VistaAtencionesEnfermeria({ usuario }) {
         variant: "danger",
       });
       if (!seguirRut) return;
+    }
+    // Signos vitales: en rojo y amarillo se piden, pero nunca bloquean el registro de una urgencia
+    if (faltanSignosVitales(form)) {
+      const seguir = await confirmDialog({
+        title: "Sin signos vitales",
+        description: `El triaje es ${form.codigo_triaje} y no hay ningún signo vital registrado.\n\n¿Guardar de todos modos?`,
+        confirmText: "Guardar igual",
+        cancelText: "Agregar signos",
+        variant: "danger",
+      });
+      if (!seguir) return;
     }
     const prof = usuario?.profesion;
     const nombreProf = usuario.nombre || usuario.email;
@@ -143,22 +171,30 @@ export function VistaAtencionesEnfermeria({ usuario }) {
       temperatura:             form.temperatura             ? parseFloat(form.temperatura)            : null,
       saturacion_oxigeno:      form.saturacion_oxigeno      ? parseInt(form.saturacion_oxigeno)      : null,
       frecuencia_respiratoria: form.frecuencia_respiratoria ? parseInt(form.frecuencia_respiratoria) : null,
+      glicemia_capilar: form.glicemia_capilar ? parseFloat(form.glicemia_capilar) : null,
       paciente_nombre:         form.paciente_nombre,
       paciente_rut:            esPasaporte ? null : (form.paciente_rut || null),
       paciente_pasaporte:      esPasaporte ? (form.paciente_pasaporte || null) : null,
       tipo_identificacion:     esPasaporte ? "pasaporte" : "rut",
       estado_atencion:         form.estado_atencion || "alta",
+      alergias:                (form.alergias || "").trim() || null,
+      datos_extra:             limpiarExtra(form.datos_extra),
+      derivacion:              form.estado_atencion === "derivado" ? limpiarDerivacion(form.derivacion) : null,
       estado_cambio_at:        new Date().toISOString(),
       paciente_edad:           form.paciente_edad  ? parseInt(form.paciente_edad) : null,
       categoria_paciente:      form.categoria_paciente || "Jugador",
       evento_id:               form.evento_id || null,
       evento:                  form.evento,
       motivo_consulta:         form.motivo_consulta,
+      estado_general:    form.estado_general    || null,
+      examen_fisico:     form.examen_fisico     || null,
+      indicaciones_alta: form.indicaciones_alta || null,
       diagnostico:             form.diagnostico   || null,
       tratamiento:             form.tratamiento   || null,
       observaciones:           form.observaciones || null,
+      ...(form.vendajes?.length ? { vendajes: form.vendajes } : {}),
       medicamentos_prescritos: [],
-      insumos_medico:          form.insumos_medico || [],
+      insumos_medico: (form.insumos_medico || []).map(x => ({ ...x, cantidad: Math.max(1, parseInt(x.cantidad, 10) || 1) })),
       requiere_administracion: false,
       administracion_completada: false,
       fecha_atencion: form.fecha_atencion || null,
@@ -170,6 +206,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
     try {
       const res = await sb("atenciones_medicas", { method: "POST", body: JSON.stringify(datos) }, usuario?.token);
       if (res) {
+        guardarConsentimiento(form, usuario?.token);
         setAtenciones(prev => [res[0], ...prev]);
         // ── Descuento de stock transaccional (RPC): prioriza contenedores del evento ──
         const items = (form.insumos_medico || [])
@@ -205,8 +242,8 @@ export function VistaAtencionesEnfermeria({ usuario }) {
   if (loading) return <div className="p-10 text-center text-sm" style={{ color: C.textMuted }}>Cargando atenciones...</div>;
 
   const hoy = hoyLocal();
-  const atencionesHoy        = atenciones.filter(a => fechaLocal(a.created_at) === hoy);
-  const atencionesAnteriores = atenciones.filter(a => fechaLocal(a.created_at) !== hoy);
+  const atencionesHoy        = [...atenciones].sort((x, y) => momentoAtencion(y) - momentoAtencion(x)).filter(a => fechaDeAtencion(a) === hoy);
+  const atencionesAnteriores = [...atenciones].sort((x, y) => momentoAtencion(y) - momentoAtencion(x)).filter(a => fechaDeAtencion(a) !== hoy);
   const triajeColor = (c) => c === "ROJO" ? "#ef4444" : c === "AMARILLO" ? "#f59e0b" : c === "NEGRO" ? "#374151" : "#10b981";
 
   return (
@@ -222,9 +259,12 @@ export function VistaAtencionesEnfermeria({ usuario }) {
               {atencionesHoy.length} atenciones hoy
             </p>
           </div>
-          <Button variant="teal" size="sm" onClick={abrirNuevaAtencion}>
-            <Plus size={14} /> Nueva Atención
-          </Button>
+          <div className="flex gap-2 flex-wrap justify-end">
+            <BotonIngresoRapido onClick={() => setRapido(true)} />
+            <Button variant="teal" size="sm" onClick={abrirNuevaAtencion}>
+              <Plus size={14} /> Nueva Atención
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -245,7 +285,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
                       {a.paciente_edad && <span className="font-normal text-xs ml-2" style={{ color: C.textMuted }}>({a.paciente_edad} años)</span>}
                     </p>
                     <p className="text-xs mt-0.5" style={{ color: C.textMuted }}>
-                      {new Date(a.created_at).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })} · {a.evento}
+                      {horaDeAtencion(a)} · {a.evento}
                     </p>
                     <p className="text-xs mt-1"><strong>Motivo:</strong> {a.motivo_consulta}</p>
                     {a.diagnostico && <p className="text-xs mt-0.5" style={{ color: C.blue }}><strong>Dx:</strong> {a.diagnostico}</p>}
@@ -293,7 +333,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
                         style={{ background: C.surface, borderColor: C.border }} onClick={() => verDetalle(a)}>
                         <p className="font-semibold truncate">{a.paciente_nombre}</p>
                         <p className="text-xs mt-0.5 truncate" style={{ color: C.textMuted }}>
-                          {new Date(a.created_at).toLocaleDateString("es-CL")} · {a.diagnostico?.substring(0, 30)}{a.diagnostico?.length > 30 ? "…" : ""}
+                          {fechaCortaAtencion(a)} · {a.diagnostico?.substring(0, 30)}{a.diagnostico?.length > 30 ? "…" : ""}
                         </p>
                       </div>
                     ))}
@@ -317,8 +357,9 @@ export function VistaAtencionesEnfermeria({ usuario }) {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-5 py-2">
+            <CampoConsentimiento value={form.consentimiento} onChange={v => setForm(f => ({ ...f, consentimiento: v }))} eventoId={form.evento_id} pacienteNombre={form.paciente_nombre} token={usuario?.token} />
             {/* Fecha + Hora */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Fecha de Atención" required>
                 <Input type="date" value={form.fecha_atencion || ""} onChange={e => setForm(f => ({ ...f, fecha_atencion: e.target.value }))} />
               </Field>
@@ -358,13 +399,12 @@ export function VistaAtencionesEnfermeria({ usuario }) {
             <Separator />
 
             {/* Paciente */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Nombre del Paciente" required>
                 <Input value={form.paciente_nombre || ""} onChange={e => setForm(f => ({ ...f, paciente_nombre: e.target.value }))} placeholder="Juan Pérez" />
               </Field>
               <IdentificacionPaciente form={form} setForm={setForm} onBuscar={buscarPacientePorRut} previas={historialPaciente.length} />
             </div>
-            <DatalistInsumos id="dl-insumos-evento-enf" insumos={insumosEvento} />
 
             {pacienteFicha && (pacienteFicha.alergias || pacienteFicha.antecedentes) && (
               <div style={{ borderRadius: 8, padding: "10px 14px", background: pacienteFicha.alergias ? C.redDim : C.surface2, border: `1px solid ${pacienteFicha.alergias ? C.red : C.border}` }}>
@@ -373,7 +413,9 @@ export function VistaAtencionesEnfermeria({ usuario }) {
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-4">
+            <CampoAlergias value={form.alergias} onChange={v => setForm(f => ({ ...f, alergias: v }))} ficha={pacienteFicha} />
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               <Field label="Edad">
                 <Input type="number" value={form.paciente_edad || ""} onChange={e => setForm(f => ({ ...f, paciente_edad: e.target.value }))} placeholder="35" />
               </Field>
@@ -390,46 +432,34 @@ export function VistaAtencionesEnfermeria({ usuario }) {
               </Field>
             </div>
 
+            <CamposExtra value={form.datos_extra} onChange={d => setForm(f => ({ ...f, datos_extra: d }))} />
+
             <Separator />
 
-            {/* Signos Vitales */}
-            <div className="rounded-lg border p-4 space-y-3" style={{ borderColor: C.border }}>
-              <p className="text-sm font-semibold flex items-center gap-2" style={{ color: C.blue }}>
-                <Heart size={14} /> Signos Vitales
-              </p>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <Label>Presión Arterial (mmHg)</Label>
-                  <div className="flex items-center gap-1.5">
-                    <Input type="number" placeholder="120" className="w-20" value={form.presion_sistolica || ""} onChange={e => setForm(f => ({ ...f, presion_sistolica: e.target.value }))} />
-                    <span className="text-muted-foreground">/</span>
-                    <Input type="number" placeholder="80" className="w-20" value={form.presion_diastolica || ""} onChange={e => setForm(f => ({ ...f, presion_diastolica: e.target.value }))} />
-                  </div>
-                </div>
-                <Field label="Frec. Cardíaca (lpm)">
-                  <Input type="number" placeholder="72" value={form.frecuencia_cardiaca || ""} onChange={e => setForm(f => ({ ...f, frecuencia_cardiaca: e.target.value }))} />
-                </Field>
-                <Field label="Temperatura (°C)">
-                  <Input type="number" step="0.1" placeholder="36.5" value={form.temperatura || ""} onChange={e => setForm(f => ({ ...f, temperatura: e.target.value }))} />
-                </Field>
-                <Field label="Sat. Oxígeno (%)">
-                  <Input type="number" placeholder="98" value={form.saturacion_oxigeno || ""} onChange={e => setForm(f => ({ ...f, saturacion_oxigeno: e.target.value }))} />
-                </Field>
-                <Field label="Frec. Respiratoria (rpm)">
-                  <Input type="number" placeholder="16" value={form.frecuencia_respiratoria || ""} onChange={e => setForm(f => ({ ...f, frecuencia_respiratoria: e.target.value }))} />
-                </Field>
-              </div>
-            </div>
+            <SignosVitales form={form} setForm={setForm} />
+
 
             {/* Clínico */}
+            <PlantillasAtencion usuario={usuario} form={form} onAplicar={p => setForm(f => aplicarPlantilla(f, p))} />
+
             <Field label="Motivo de Consulta" required>
-              <Textarea value={form.motivo_consulta || ""} onChange={e => setForm(f => ({ ...f, motivo_consulta: e.target.value }))} placeholder="Descripción del motivo de consulta..." />
+              <MotivosRapidos value={form.motivo_consulta} onChange={v => setForm(f => ({ ...f, motivo_consulta: v }))} />
+              <Textarea className="mt-2" value={form.motivo_consulta || ""} onChange={e => setForm(f => ({ ...f, motivo_consulta: e.target.value }))} placeholder="Descripción del motivo de consulta..." />
+            </Field>
+            <Field label="Estado general del paciente">
+              <Textarea value={form.estado_general || ""} onChange={e => setForm(f => ({ ...f, estado_general: e.target.value }))} placeholder="Ej: vigil, orientado, colaborador, hidratado, sin compromiso de conciencia..." />
+            </Field>
+            <Field label="Examen físico">
+              <Textarea value={form.examen_fisico || ""} onChange={e => setForm(f => ({ ...f, examen_fisico: e.target.value }))} placeholder="Hallazgos del examen físico por segmento / sistema..." />
             </Field>
             <Field label="Diagnóstico">
               <Textarea value={form.diagnostico || ""} onChange={e => setForm(f => ({ ...f, diagnostico: e.target.value }))} placeholder="Evaluación / Diagnóstico..." />
             </Field>
             <Field label="Tratamiento">
               <Textarea value={form.tratamiento || ""} onChange={e => setForm(f => ({ ...f, tratamiento: e.target.value }))} placeholder="Tratamiento realizado..." />
+            </Field>
+            <Field label="Indicaciones para el alta">
+              <Textarea value={form.indicaciones_alta || ""} onChange={e => setForm(f => ({ ...f, indicaciones_alta: e.target.value }))} placeholder="Reposo, hidratación, signos de alarma, control con su médico..." />
             </Field>
 
             <Separator />
@@ -442,8 +472,8 @@ export function VistaAtencionesEnfermeria({ usuario }) {
               </div>
               {(form.insumos_medico || []).map((ins, i) => (
                 <div key={i} className="flex items-center gap-2 rounded-lg border p-2" style={{ borderColor: C.border }}>
-                  <Input className="flex-1" placeholder="Escribe y elige el insumo del carro" list="dl-insumos-evento-enf" value={ins.nombre} onChange={e => actualizarInsumo(i, "nombre", e.target.value)} />
-                  <Input type="number" className="w-20" placeholder="Cant." value={ins.cantidad} onChange={e => actualizarInsumo(i, "cantidad", parseInt(e.target.value) || 1)} />
+                  <InsumoCombobox className="flex-1" insumos={insumosEvento} value={ins.nombre} onChange={v => actualizarInsumo(i, "nombre", v)} onSelect={it => it.unidad && actualizarInsumo(i, "unidad", it.unidad)} />
+                  <CantidadInput value={ins.cantidad} onChange={v => actualizarInsumo(i, "cantidad", v)} />
                   <select className={cn(selectCls, "w-24")} value={ins.unidad} onChange={e => actualizarInsumo(i, "unidad", e.target.value)}>
                     <option>unid.</option><option>ml</option><option>mg</option><option>amp.</option>
                   </select>
@@ -458,23 +488,16 @@ export function VistaAtencionesEnfermeria({ usuario }) {
               <Textarea value={form.observaciones || ""} onChange={e => setForm(f => ({ ...f, observaciones: e.target.value }))} placeholder="Observaciones adicionales..." />
             </Field>
 
-            <EstadoPaciente value={form.estado_atencion} onChange={v => setForm(f => ({ ...f, estado_atencion: v }))} />
-
-            {historialPaciente.length > 0 && (
-              <div className="rounded-lg border p-4 space-y-2" style={{ background: C.surface2, borderColor: C.border }}>
-                <p className="text-sm font-semibold flex items-center gap-2" style={{ color: C.blue }}>
-                  <ClipboardList size={14} /> Historial del Paciente ({historialPaciente.length} atenciones previas)
-                </p>
-                <div className="max-h-40 overflow-y-auto space-y-2">
-                  {historialPaciente.map((at, idx) => (
-                    <div key={idx} className="rounded p-2 text-xs" style={{ background: C.surface }}>
-                      <p className="font-semibold">{new Date(at.created_at).toLocaleDateString("es-CL")} · {at.evento}</p>
-                      {at.diagnostico && <p><strong>Dx:</strong> {at.diagnostico}</p>}
-                    </div>
-                  ))}
-                </div>
-              </div>
+            <EstadoPaciente value={form.estado_atencion} onChange={v => setForm(f => ({
+              ...f, estado_atencion: v,
+              derivacion: v === "derivado" && !f.derivacion?.hora_salida ? { ...(f.derivacion || {}), hora_salida: horaAhora() } : f.derivacion,
+            }))} />
+            {form.estado_atencion === "derivado" && (
+              <CamposDerivacion value={form.derivacion} onChange={d => setForm(f => ({ ...f, derivacion: d }))} />
             )}
+
+            <CampoVendajes value={form.vendajes} onChange={v => setForm(f => ({ ...f, vendajes: v }))} />
+            <HistorialResumen items={historialPaciente} ficha={pacienteFicha} />
 
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="ghost" onClick={() => setModal(null)} disabled={guardando}>Cancelar</Button>
@@ -498,7 +521,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
                 <p className="font-bold text-base">{form.paciente_nombre}</p>
                 {form.paciente_rut && <p style={{ color: C.textMuted }}>RUT: {form.paciente_rut}</p>}
                 {form.paciente_edad && <p style={{ color: C.textMuted }}>Edad: {form.paciente_edad} años</p>}
-                <p className="mt-1" style={{ color: C.textMuted }}>{form.evento} · {form.created_at ? new Date(form.created_at).toLocaleString("es-CL") : ""}</p>
+                <p className="mt-1" style={{ color: C.textMuted }}>{form.evento} · {fechaCortaAtencion(form)} {horaDeAtencion(form)}</p>
                 <p style={{ color: C.textMuted }}>
                   {form.enfermero_nombre || form.paramedico_nombre || form.kinesiologo_nombre || ""}
                 </p>
@@ -509,9 +532,20 @@ export function VistaAtencionesEnfermeria({ usuario }) {
                   {form.codigo_triaje}
                 </span>
               )}
+              {(form.alergias || form.derivacion || Object.keys(form.datos_extra || {}).length > 0) && (
+                <div className="rounded-lg p-3 text-xs space-y-1" style={{ background: C.surface2 }}>
+                  {form.alergias && <p><strong style={{ color: form.alergias === SIN_ALERGIAS ? C.textMuted : C.red }}>Alergias:</strong> {form.alergias}</p>}
+                  {Object.entries(form.datos_extra || {}).map(([k, v]) => <p key={k}><strong>{k}:</strong> {String(v)}</p>)}
+                  {form.derivacion && <p><strong style={{ color: "#3b82f6" }}>Derivación:</strong> {resumenDerivacion(form.derivacion) || "registrada"}</p>}
+                </div>
+              )}
               <div><p className="font-semibold mb-1">Motivo de Consulta</p><p>{form.motivo_consulta}</p></div>
+              {form.estado_general && <div><p className="font-semibold mb-1">Estado general</p><p>{form.estado_general}</p></div>}
+              {form.examen_fisico && <div><p className="font-semibold mb-1">Examen físico</p><p>{form.examen_fisico}</p></div>}
+              {form.glicemia_capilar != null && <div><p className="font-semibold mb-1">Glicemia capilar</p><p>{form.glicemia_capilar} mg/dL</p></div>}
               {form.diagnostico  && <div><p className="font-semibold mb-1">Diagnóstico</p><p>{form.diagnostico}</p></div>}
               {form.tratamiento  && <div><p className="font-semibold mb-1">Tratamiento</p><p>{form.tratamiento}</p></div>}
+              {form.indicaciones_alta && <div><p className="font-semibold mb-1">Indicaciones para el alta</p><p>{form.indicaciones_alta}</p></div>}
               {form.insumos_medico?.length > 0 && (
                 <div>
                   <p className="font-semibold mb-1">Insumos Utilizados</p>
@@ -523,6 +557,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
           )}
         </DialogContent>
       </Dialog>
+      <IngresoRapido abierto={rapido} onCerrar={() => setRapido(false)} usuario={usuario} eventos={eventos} eventoActual={eventoActual} onGuardado={() => cargarDatos()} />
     </div>
   );
 }

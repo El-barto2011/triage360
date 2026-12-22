@@ -8,7 +8,7 @@ import { Label } from "../ui/label";
 
 /** Clase de <select> nativo con el estilo de los inputs shadcn. */
 export const selectCls =
-  "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring";
+  "flex h-11 md:h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base md:text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring";
 
 /** Campo etiquetado con hint opcional y marca de requerido. */
 export const Field = ({ label, children, hint, required }) => (

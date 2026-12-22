@@ -12,10 +12,12 @@ import { cn } from "../../lib/utils";
 import { Activity, Plus, X, ClipboardList, Backpack, AlertTriangle } from "lucide-react";
 import { useEvento } from "../common/SelectorEvento";
 import { toast } from "../ui/use-toast";
-import { fetchPaciente, identFilter, validarRut } from "../../config/pacientes";
+import { fetchPaciente, fetchHistorialUnificado, validarRut, formatearRut, propsCampoRut } from "../../config/pacientes";
+import { HistorialResumen } from "../common/HistorialResumen";
+import { CampoConsentimiento, CONSENTIMIENTO_INICIAL, faltaConsentimiento, guardarConsentimiento, CampoVendajes } from "../common/CamposAtencion";
 import { confirmDialog } from "../ui/confirm";
 import { selectCls, Field } from "../common/FormControls";
-import { fechaLocal, hoyLocal } from "../../config/fechas";
+import { fechaLocal, hoyLocal, momentoAtencion, fechaDeAtencion, horaDeAtencion, fechaCortaAtencion } from "../../config/fechas";
 
 export function VistaAtencionesKinesiologia({ usuario }) {
   const [atenciones, setAtenciones] = useState([]);
@@ -54,8 +56,7 @@ export function VistaAtencionesKinesiologia({ usuario }) {
     const p = await fetchPaciente(sb, rut, usuario?.token);
     setPacienteFicha(p);
     if (p) setForm(f => ({ ...f, paciente_nombre: p.nombre || f.paciente_nombre, paciente_edad: p.edad ?? f.paciente_edad }));
-    const campo = form.tipo_identificacion === "pasaporte" ? "paciente_pasaporte" : "paciente_rut";
-    const found = await sb(`atenciones_kinesiologia?${identFilter(campo, rut)}&deleted_at=is.null&order=created_at.desc&limit=10`, {}, usuario?.token);
+    const found = await fetchHistorialUnificado(sb, rut, usuario?.token);
     if (found?.length > 0) {
       if (!p) { const u = found[0]; setForm(f => ({ ...f, paciente_nombre: u.paciente_nombre, paciente_edad: u.paciente_edad })); }
       setHistorialPaciente(found);
@@ -74,7 +75,7 @@ export function VistaAtencionesKinesiologia({ usuario }) {
       evento:    eventos.length > 0 ? eventos[0].nombre_evento : "",
       evento_id: eventos.length > 0 ? eventos[0].id : null,
       motivo_consulta: "", evaluacion_inicial: "", tratamiento_realizado: "",
-      observaciones: "", recomendaciones: "", insumos_usados: [],
+      observaciones: "", recomendaciones: "", insumos_usados: [], consentimiento: { ...CONSENTIMIENTO_INICIAL }, vendajes: [],
     });
     setHistorialPaciente([]);
     setModal("nueva");
@@ -100,6 +101,15 @@ export function VistaAtencionesKinesiologia({ usuario }) {
       toast({ title: "Campos requeridos", description: "Completa nombre del paciente, evento y motivo de consulta.", variant: "warning" });
       return;
     }
+    if (faltaConsentimiento(form)) {
+      const seguirSin = await confirmDialog({
+        title: "Falta el consentimiento",
+        description: "No marcaste cómo consintió el paciente. Si guardas igual, la atención queda registrada con el consentimiento pendiente.",
+        confirmText: "Guardar igual",
+        cancelText: "Volver a la ficha",
+      });
+      if (!seguirSin) return;
+    }
     if (form.paciente_rut && !validarRut(form.paciente_rut)) {
       const seguirRut = await confirmDialog({
         title: "RUT posiblemente inválido",
@@ -122,6 +132,7 @@ export function VistaAtencionesKinesiologia({ usuario }) {
       evaluacion_inicial:  form.evaluacion_inicial  || null,
       tratamiento_realizado: form.tratamiento_realizado || null,
       observaciones:       form.observaciones   || null,
+      ...(form.vendajes?.length ? { vendajes: form.vendajes } : {}),
       recomendaciones:     form.recomendaciones || null,
       insumos_usados:      form.insumos_usados  || [],
       fecha_atencion:      form.fecha_atencion || null,
@@ -132,6 +143,7 @@ export function VistaAtencionesKinesiologia({ usuario }) {
     try {
       const res = await sb("atenciones_kinesiologia", { method: "POST", body: JSON.stringify(datos) }, usuario?.token);
       if (res) {
+        guardarConsentimiento(form, usuario?.token);
         for (const insumo of form.insumos_usados || []) {
           const insumoEnBolso = insumos.find(i => i.nombre === insumo.nombre);
           if (insumoEnBolso) {
@@ -193,8 +205,8 @@ export function VistaAtencionesKinesiologia({ usuario }) {
   if (loading) return <div className="p-10 text-center text-sm" style={{ color: C.textMuted }}>Cargando atenciones...</div>;
 
   const hoy = hoyLocal();
-  const atencionesHoy      = atenciones.filter(a => fechaLocal(a.created_at) === hoy);
-  const atencionesAnteriores = atenciones.filter(a => fechaLocal(a.created_at) !== hoy);
+  const atencionesHoy      = [...atenciones].sort((x, y) => momentoAtencion(y) - momentoAtencion(x)).filter(a => fechaDeAtencion(a) === hoy);
+  const atencionesAnteriores = [...atenciones].sort((x, y) => momentoAtencion(y) - momentoAtencion(x)).filter(a => fechaDeAtencion(a) !== hoy);
   const insumosAlerta      = insumos.filter(i => i.stock <= i.minimo);
 
   return (
@@ -236,7 +248,7 @@ export function VistaAtencionesKinesiologia({ usuario }) {
                   {a.paciente_edad && <span className="font-normal text-xs ml-2" style={{ color: C.textMuted }}>({a.paciente_edad} años)</span>}
                 </p>
                 <p className="text-xs mt-0.5" style={{ color: C.textMuted }}>
-                  {new Date(a.created_at).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })} · {a.evento}
+                  {horaDeAtencion(a)} · {a.evento}
                 </p>
                 <p className="text-xs mt-1"><strong>Motivo:</strong> {a.motivo_consulta}</p>
                 {a.insumos_usados?.length > 0 && (
@@ -275,7 +287,7 @@ export function VistaAtencionesKinesiologia({ usuario }) {
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex-1 min-w-0">
                             <p className="font-semibold truncate">{a.paciente_nombre}</p>
-                            <p className="mt-0.5 truncate" style={{ color: C.textMuted }}>{new Date(a.created_at).toLocaleDateString("es-CL")} · {a.motivo_consulta?.substring(0, 30)}{a.motivo_consulta?.length > 30 ? "…" : ""}</p>
+                            <p className="mt-0.5 truncate" style={{ color: C.textMuted }}>{fechaCortaAtencion(a)} · {a.motivo_consulta?.substring(0, 30)}{a.motivo_consulta?.length > 30 ? "…" : ""}</p>
                           </div>
                           <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: C.surface2, color: C.textMuted }}>{a.kinesiologo_nombre?.split("@")[0] || "N/A"}</span>
                         </div>
@@ -301,8 +313,9 @@ export function VistaAtencionesKinesiologia({ usuario }) {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            <CampoConsentimiento value={form.consentimiento} onChange={v => setForm(f => ({ ...f, consentimiento: v }))} eventoId={form.evento_id} pacienteNombre={form.paciente_nombre} token={usuario?.token} />
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Fecha de Atención" required>
                 <Input type="date" value={form.fecha_atencion || ""} onChange={e => setForm(f => ({ ...f, fecha_atencion: e.target.value }))} />
               </Field>
@@ -311,18 +324,18 @@ export function VistaAtencionesKinesiologia({ usuario }) {
               </Field>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Nombre del Paciente" required>
                 <Input value={form.paciente_nombre || ""} onChange={e => setForm(f => ({ ...f, paciente_nombre: e.target.value }))} placeholder="Juan Pérez" />
               </Field>
               <Field label="RUT">
-                <Input value={form.paciente_rut || ""} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, paciente_rut: v })); buscarPacientePorRut(v); }} placeholder="12.345.678-9" />
+                <Input value={form.paciente_rut || ""} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, paciente_rut: v })); buscarPacientePorRut(v); }} onBlur={e => { const f2 = formatearRut(e.target.value); if (f2 !== e.target.value) setForm(f => ({ ...f, paciente_rut: f2 })); }} placeholder="12.345.678-9" aria-label="RUT del paciente" {...propsCampoRut} />
                 {pacienteFicha?.alergias && <p style={{ marginTop: 6, fontSize: 12, fontWeight: 800, color: C.red }}>⚠️ ALERGIAS: {pacienteFicha.alergias}</p>}
                 {historialPaciente.length > 0 && <p className="text-xs text-green-400 mt-1">✓ {historialPaciente.length} atención{historialPaciente.length > 1 ? "es" : ""} previa{historialPaciente.length > 1 ? "s" : ""}</p>}
               </Field>
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               <Field label="Edad">
                 <Input type="number" value={form.paciente_edad || ""} onChange={e => setForm(f => ({ ...f, paciente_edad: e.target.value }))} placeholder="35" />
               </Field>
@@ -376,22 +389,8 @@ export function VistaAtencionesKinesiologia({ usuario }) {
             </Field>
 
             {/* Historial */}
-            {historialPaciente.length > 0 && (
-              <div className="rounded-lg border p-4 space-y-2" style={{ background: C.surface2, borderColor: C.border }}>
-                <p className="text-sm font-semibold flex items-center gap-2" style={{ color: C.blue }}>
-                  <ClipboardList size={14} /> Historial del Paciente ({historialPaciente.length} atenciones previas)
-                </p>
-                <div className="max-h-40 overflow-y-auto space-y-2">
-                  {historialPaciente.map((at, idx) => (
-                    <div key={idx} className="rounded p-2 text-xs" style={{ background: C.surface }}>
-                      <p className="font-semibold">{new Date(at.created_at).toLocaleDateString("es-CL")} · {at.evento}</p>
-                      <p style={{ color: C.textMuted }}>Kinesiólogo/a: {at.kinesiologo_nombre?.split("@")[0]}</p>
-                      {at.motivo_consulta && <p><strong>Motivo:</strong> {at.motivo_consulta}</p>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            <CampoVendajes value={form.vendajes} onChange={v => setForm(f => ({ ...f, vendajes: v }))} />
+            <HistorialResumen items={historialPaciente} ficha={pacienteFicha} />
 
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="ghost" onClick={() => setModal(null)} disabled={guardando}>Cancelar</Button>
@@ -413,7 +412,7 @@ export function VistaAtencionesKinesiologia({ usuario }) {
                 <p className="font-bold text-base">{form.paciente_nombre}</p>
                 {form.paciente_rut && <p style={{ color: C.textMuted }}>RUT: {form.paciente_rut}</p>}
                 {form.paciente_edad && <p style={{ color: C.textMuted }}>Edad: {form.paciente_edad} años</p>}
-                <p className="mt-1" style={{ color: C.textMuted }}>Evento: {form.evento} · {new Date(form.created_at).toLocaleString("es-CL")}</p>
+                <p className="mt-1" style={{ color: C.textMuted }}>Evento: {form.evento} · {fechaCortaAtencion(form)} {horaDeAtencion(form)}</p>
               </div>
               <Separator />
               <div><p className="font-semibold mb-1">Motivo de Consulta</p><p>{form.motivo_consulta}</p></div>

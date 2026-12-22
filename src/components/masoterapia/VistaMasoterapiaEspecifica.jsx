@@ -13,7 +13,9 @@ import { cn } from "../../lib/utils";
 import { Waves, Plus, TrendingDown, CheckCircle2 } from "lucide-react";
 import { useEvento } from "../common/SelectorEvento";
 import { toast } from "../ui/use-toast";
-import { fetchPaciente, identFilter, validarRut } from "../../config/pacientes";
+import { fetchPaciente, fetchHistorialUnificado, validarRut, formatearRut, propsCampoRut } from "../../config/pacientes";
+import { HistorialResumen } from "../common/HistorialResumen";
+import { CampoConsentimiento, CONSENTIMIENTO_INICIAL, faltaConsentimiento, guardarConsentimiento } from "../common/CamposAtencion";
 import { confirmDialog } from "../ui/confirm";
 import { selectCls, Field } from "../common/FormControls";
 import { fechaLocal, hoyLocal } from "../../config/fechas";
@@ -65,7 +67,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
       evento_id: eventos.length > 0 ? eventos[0].id : null,
       motivo_atencion: "", tipo_molestia: "", zona_afectada: "", tipo_masaje: "Relajante",
       zonas_trabajadas: [], dolor_inicial: 5, dolor_posterior: 5,
-      duracion_minutos: 30, observaciones: "",
+      duracion_minutos: 30, observaciones: "", consentimiento: { ...CONSENTIMIENTO_INICIAL }, vendajes: [],
     });
     setHistorialPaciente([]);
     setModal("nueva");
@@ -76,8 +78,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
     const p = await fetchPaciente(sb, rut, usuario?.token);
     setPacienteFicha(p);
     if (p) setForm(f => ({ ...f, paciente_nombre: p.nombre || f.paciente_nombre, paciente_edad: p.edad ?? f.paciente_edad }));
-    const campo = form.tipo_identificacion === "pasaporte" ? "paciente_pasaporte" : "paciente_rut";
-    const found = await sb(`fichas_masoterapia?${identFilter(campo, rut)}&deleted_at=is.null&order=created_at.desc&limit=10`, {}, usuario?.token);
+    const found = await fetchHistorialUnificado(sb, rut, usuario?.token);
     if (found?.length > 0) {
       if (!p) { const u = found[0]; setForm(f => ({ ...f, paciente_nombre: u.paciente_nombre, paciente_edad: u.paciente_edad })); }
       setHistorialPaciente(found);
@@ -98,6 +99,15 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
     if (!form.paciente_nombre || !form.evento) {
       toast({ title: "Campos requeridos", description: "Completa el nombre del paciente y el evento.", variant: "warning" });
       return;
+    }
+    if (faltaConsentimiento(form)) {
+      const seguirSin = await confirmDialog({
+        title: "Falta el consentimiento",
+        description: "No marcaste cómo consintió el paciente. Si guardas igual, la atención queda registrada con el consentimiento pendiente.",
+        confirmText: "Guardar igual",
+        cancelText: "Volver a la ficha",
+      });
+      if (!seguirSin) return;
     }
     if (form.paciente_rut && !validarRut(form.paciente_rut)) {
       const seguirRut = await confirmDialog({
@@ -152,6 +162,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
     try {
       const res = await sb("fichas_masoterapia", { method: "POST", body: JSON.stringify(datos) }, usuario?.token);
       if (res) {
+        guardarConsentimiento(form, usuario?.token);
         setFichas(prev => [res[0], ...prev]);
         setModal(null);
         toast({ title: "Ficha registrada", description: `${form.paciente_nombre} — ${form.zonas_trabajadas?.length} zona(s) trabajada(s)`, variant: "success" });
@@ -283,6 +294,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
             <DialogTitle className="flex items-center gap-2"><Waves size={16} style={{ color: C.blue }} /> Nueva Ficha de Masoterapia</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            <CampoConsentimiento value={form.consentimiento} onChange={v => setForm(f => ({ ...f, consentimiento: v }))} eventoId={form.evento_id} pacienteNombre={form.paciente_nombre} token={usuario?.token} />
 
             {/* Tipo identificación */}
             <Field label="Tipo de Identificación">
@@ -303,7 +315,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
             <Field label={form.tipo_identificacion === "rut" ? "RUT" : "Pasaporte"}>
               {form.tipo_identificacion === "rut" ? (
                 <>
-                  <Input value={form.paciente_rut || ""} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, paciente_rut: v })); if (v.length >= 8) buscarPacientePorRut(v); }} placeholder="12345678-9" />
+                  <Input value={form.paciente_rut || ""} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, paciente_rut: v })); if (v.length >= 8) buscarPacientePorRut(v); }} onBlur={e => { const f2 = formatearRut(e.target.value); if (f2 !== e.target.value) setForm(f => ({ ...f, paciente_rut: f2 })); }} placeholder="12.345.678-9" aria-label="RUT del paciente" {...propsCampoRut} />
                   {pacienteFicha?.alergias && <p style={{ marginTop: 6, fontSize: 12, fontWeight: 800, color: C.red }}>⚠️ ALERGIAS: {pacienteFicha.alergias}</p>}
                 </>
               ) : (
@@ -312,24 +324,9 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
             </Field>
 
             {/* Historial */}
-            {historialPaciente.length > 0 && (
-              <div className="rounded-lg border p-3 space-y-2" style={{ background: C.surface2, borderColor: C.border }}>
-                <p className="text-xs font-semibold" style={{ color: C.blue }}>
-                  ✓ {historialPaciente.length} atención{historialPaciente.length !== 1 ? "es" : ""} previa{historialPaciente.length !== 1 ? "s" : ""}
-                </p>
-                <div className="max-h-36 overflow-y-auto space-y-1.5 text-xs" style={{ color: C.textMuted }}>
-                  {historialPaciente.slice(0, 5).map((h, i) => (
-                    <div key={i} className="py-1 border-b last:border-0" style={{ borderColor: C.border }}>
-                      <p className="font-semibold">{new Date(h.created_at).toLocaleDateString("es-CL")} - {h.evento}</p>
-                      <p>Zonas: {h.zonas_trabajadas?.join(", ") || "N/A"} · Dolor: {h.dolor_inicial}→{h.dolor_posterior}</p>
-                      <p className="text-xs" style={{ color: C.textMuted }}>Por: {h.masoterapeuta_nombre?.split("@")[0]}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            <HistorialResumen items={historialPaciente} ficha={pacienteFicha} />
 
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="col-span-2">
                 <Field label="Nombre del Paciente" required>
                   <Input value={form.paciente_nombre || ""} onChange={e => setForm(f => ({ ...f, paciente_nombre: e.target.value }))} placeholder="Nombre del deportista" />
@@ -345,8 +342,8 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
               </Field>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
                 <Field label="Evento" required>
                   <select className={selectCls} value={form.evento || ""} onChange={e => setForm(f => ({ ...f, evento: e.target.value }))}>
                     {eventos.map(ev => <option key={ev.id} value={ev.nombre_evento}>{ev.nombre_evento}</option>)}
@@ -368,7 +365,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
                 placeholder="¿Por qué viene el paciente? Descripción del motivo..."
               />
             </Field>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Field label="Tipo de Molestia">
                 <Input
                   value={form.tipo_molestia || ""}
@@ -426,7 +423,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
             <Separator />
 
             {/* Escala de dolor */}
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div className="space-y-2">
                 <Label>Dolor Inicial (1–10)</Label>
                 <div className="flex items-center gap-3">
@@ -486,7 +483,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
                 <div><p className="font-semibold mb-1">Motivo de Atención</p><p>{form.motivo_atencion}</p></div>
               )}
               {(form.tipo_molestia || form.zona_afectada || form.tipo_masaje) && (
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {form.tipo_molestia && (
                     <div>
                       <p className="text-xs font-semibold mb-1" style={{ color: C.textMuted }}>Tipo de molestia</p>

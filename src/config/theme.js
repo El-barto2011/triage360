@@ -12,24 +12,25 @@ const DARK = {
 };
 
 const CLARO = {
-  bg: "#eef2f6", surface: "#ffffff", surface2: "#f1f5f9", border: "#cbd5e1",
-  accent: "#00917e", accentDim: "#00917e1c",
-  red: "#d22d20", redDim: "#d22d2016",
-  yellow: "#9a6700", yellowDim: "#9a670016",
-  green: "#1a7f37", greenDim: "#1a7f3716",
-  blue: "#0969da", blueDim: "#0969da16",
-  orange: "#bc4c00", orangeDim: "#bc4c0016",
-  purple: "#8250df", purpleDim: "#8250df16",
-  text: "#0f2330", textMuted: "#49606e", textFaint: "#6b8090",
+  // "Claro clínico" (dic 2026): fondo blanco, líneas finas, texto casi negro, un solo acento
+  bg: "#f3f5f7", surface: "#ffffff", surface2: "#f3f5f7", border: "#dfe3e7",
+  accent: "#00796b", accentDim: "#00796b14",
+  red: "#c62828", redDim: "#c6282812",
+  yellow: "#8a5a00", yellowDim: "#b7791f14",
+  green: "#2e7d32", greenDim: "#2e7d3212",
+  blue: "#1565c0", blueDim: "#1565c012",
+  orange: "#b34700", orangeDim: "#b3470012",
+  purple: "#6a3fb5", purpleDim: "#6a3fb512",
+  text: "#1a1f24", textMuted: "#56616b", textFaint: "#66717b",
 };
 
-export const TEMA_ACTUAL = (typeof localStorage !== "undefined" && localStorage.getItem("t360_tema")) || "oscuro";
+export const TEMA_ACTUAL = (typeof localStorage !== "undefined" && localStorage.getItem("t360_tema")) || "claro";
 export const cambiarTema = (t) => { try { localStorage.setItem("t360_tema", t); } catch (_) {} window.location.reload(); };
 
 export const C = TEMA_ACTUAL === "claro" ? CLARO : DARK;
 
 export const S = {
-  app: { fontFamily: "'DM Sans', sans-serif", background: C.bg, color: C.text, minHeight: "100vh", display: "flex" },
+  app: { fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif", background: C.bg, color: C.text, minHeight: "100vh", display: "flex" },
   sidebar: { width: 230, background: C.surface, borderRight: `1px solid ${C.border}`, display: "flex", flexDirection: "column", flexShrink: 0 },
   logo: { padding: "24px 20px", borderBottom: `1px solid ${C.border}` },
   nav: { padding: "12px", flex: 1 },
@@ -38,17 +39,17 @@ export const S = {
   main: { flex: 1, overflow: "auto", padding: 28 },
   title: { fontSize: 24, fontWeight: 800, letterSpacing: -0.5 },
   subtitle: { fontSize: 13, color: C.textMuted, marginTop: 4 },
-  card: { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: 24, marginBottom: 20 },
+  card: { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 4, padding: 24, marginBottom: 20 },
   table: { width: "100%", borderCollapse: "collapse" },
   th: { textAlign: "left", fontSize: 11, color: C.textMuted, fontWeight: 600, textTransform: "uppercase", letterSpacing: 1, padding: "8px 12px", borderBottom: `1px solid ${C.border}` },
   td: { padding: "11px 12px", borderBottom: `1px solid ${C.border}15`, fontSize: 14, verticalAlign: "middle" },
   btn: (v = "primary") => ({ padding: "8px 16px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer", border: v === "ghost" ? `1px solid ${C.border}` : "none", background: v === "primary" ? C.accent : v === "danger" ? C.red : C.surface2, color: v === "ghost" ? C.textMuted : "#fff" }),
-  input: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "9px 14px", color: C.text, fontSize: 14, width: "100%", outline: "none", boxSizing: "border-box" },
-  select: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "9px 14px", color: C.text, fontSize: 14, outline: "none" },
+  input: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "11px 14px", color: C.text, fontSize: 16, width: "100%", outline: "none", boxSizing: "border-box" },
+  select: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "11px 14px", color: C.text, fontSize: 16, outline: "none" },
   badge: (c, bg) => ({ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 9px", borderRadius: 20, fontSize: 11, fontWeight: 700, color: c, background: bg, textTransform: "uppercase", letterSpacing: 0.5 }),
   pill: (c, bg) => ({ display: "inline-block", padding: "2px 8px", borderRadius: 4, fontSize: 11, fontWeight: 600, color: c, background: bg }),
   modal: { position: "fixed", inset: 0, background: "#00000090", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 },
-  modalBox: { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: 32, width: 520, maxWidth: "95vw", maxHeight: "90vh", overflow: "auto" },
+  modalBox: { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 6, padding: "clamp(16px, 5vw, 32px)", width: 520, maxWidth: "95vw", boxSizing: "border-box", maxHeight: "90vh", overflow: "auto" },
   formRow: { marginBottom: 16 },
   formLabel: { display: "block", fontSize: 11, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 },
   grid2: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 },

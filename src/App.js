@@ -6,6 +6,9 @@ import { sb, restoreSession, clearSession } from "./config/supabase";
 import { useIsMobile } from "./hooks/useIsMobile";
 
 import { Login } from "./components/auth/Login";
+import { RecuperarPassword } from "./components/auth/RecuperarPassword";
+import { FirmarConsentimiento } from "./components/auth/FirmarConsentimiento";
+import { leerRecuperacion } from "./config/password";
 import { SinPermiso } from "./components/common/SinPermiso";
 import { Dashboard } from "./components/dashboard/Dashboard";
 import { VistaCarrosClinicosDB } from "./components/inventario/VistaCarrosClinicosDB";
@@ -20,6 +23,7 @@ import { VistaAtencionesKinesiologia } from "./components/kinesiologia/VistaAten
 import ColaTriaje from "./components/atenciones/ColaTriaje";
 import { VistaMasoterapiaUnificada } from "./components/masoterapia/VistaMasoterapiaUnificada";
 import { VistaReportes } from "./components/reportes/VistaReportes";
+import { CierreEvento } from "./components/reportes/CierreEvento";
 import { VistaGestionCostos } from "./components/reportes/VistaGestionCostos";
 import { VistaRentabilidad } from "./components/reportes/VistaRentabilidad";
 import { GestionPreciosMedicamentos } from "./components/reportes/GestionPreciosMedicamentos";
@@ -33,21 +37,24 @@ import { HistorialPaciente } from "./components/pacientes/HistorialPaciente";
 import { GestionPacientes } from "./components/pacientes/GestionPacientes";
 import { HistorialMedicamentos } from "./components/atenciones/HistorialMedicamentos";
 import { Toaster } from "./components/ui/toaster";
-import { ConfirmHost } from "./components/ui/confirm";
+import { ConfirmHost, confirmDialog } from "./components/ui/confirm";
 import { OfflineBanner } from "./components/common/OfflineBanner";
-import { flushOfflineQueue } from "./config/supabase";
+import { InstalarApp } from "./components/common/InstalarApp";
+import { flushOfflineQueue, prepararCierreSesion, descartarPendientesUsuario } from "./config/supabase";
 import { toast } from "./components/ui/use-toast";
 
 const PERMISOS_TAB = {
   // Solo admin
   usuarios:          (_u, admin) => admin,
   reportes:          (_u, admin) => admin,
+  cierreEvento:      (_u, admin) => admin,
   costos:            (_u, admin) => admin,
   rentabilidad:      (_u, admin) => admin,
   preciosMeds:       (_u, admin) => admin,
   preciosKine:       (_u, admin) => admin,
   insumosGrales:     (_u, admin) => admin,
-  configuracion:     (_u, admin) => admin,
+  // Configuración: todos (cuenta y cambio de contraseña); lo de la organización es solo admin, dentro de la vista
+  configuracion:     (u) => !!u,
   historialMeds:     (_u, admin) => admin,
   logsAuditoria:     (_u, admin) => admin,
   gestionPacientes:  (_u, admin) => admin,
@@ -77,6 +84,9 @@ export default function App() {
   const [carros] = useState(CARROS_INICIALES);
   const [usuario, setUsuario] = useState(null);
   const [restaurando, setRestaurando] = useState(true);
+  // Enlace del correo de recuperación (#...&type=recovery): tiene prioridad sobre todo lo demás
+  const [recuperacion, setRecuperacion] = useState(() => leerRecuperacion(window.location.hash));
+  const [avisoLogin, setAvisoLogin] = useState("");
   const [industriaKey, setIndustriaKey] = useState(() => localStorage.getItem("industriaKey") || "eventos");
   const [gruposCerrados, setGruposCerrados] = useState(() => {
     try { return JSON.parse(localStorage.getItem("t360_nav_cerrados") || "{}"); } catch (_) { return {}; }
@@ -95,10 +105,41 @@ export default function App() {
     try { localStorage.setItem("triage360_user", JSON.stringify({ ...user, token: undefined })); } catch (_) {}
     setUsuario(user);
   };
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Atenciones guardadas sin conexión: intentar enviarlas antes de salir. Si no se puede,
+    // la salida se bloquea; solo se descartan si el usuario lo confirma explícitamente.
+    const { pendientes, atenciones } = await prepararCierreSesion();
+    if (pendientes > 0) {
+      const n = atenciones || pendientes;
+      const descartar = await confirmDialog({
+        title: "Atenciones sin enviar",
+        description: `Tienes ${n} atención(es) sin enviar. Conéctate a internet para enviarlas antes de salir.\n\nSi descartas, se perderán y no se podrán recuperar.`,
+        confirmText: `Descartar ${n} atención(es) y salir`,
+        cancelText: "Quedarme",
+        variant: "danger",
+      });
+      if (!descartar) return;
+      await descartarPendientesUsuario();
+    }
     clearSession();
     try { localStorage.removeItem("triage360_user"); } catch (_) {}
     setUsuario(null);
+  };
+
+  // Quitar los tokens del enlace de recuperación de la barra de direcciones (y del historial)
+  useEffect(() => {
+    if (recuperacion && window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Al terminar la recuperación: se cierra cualquier sesión y se vuelve al login normal
+  const terminarRecuperacion = (mensaje) => {
+    clearSession();
+    try { localStorage.removeItem("triage360_user"); } catch (_) {}
+    setUsuario(null);
+    setAvisoLogin(mensaje || "");
+    setRecuperacion(null);
   };
 
   // Restaurar sesión al cargar (sobrevive recargas y pestañas cerradas)
@@ -154,8 +195,12 @@ export default function App() {
       });
   }, [usuario]);
 
+  // Firma de consentimiento desde el celular del paciente (QR): página pública, sin sesión
+  const solicitudFirma = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("firmar") : null;
+  if (solicitudFirma && /^[0-9a-f-]{36}$/i.test(solicitudFirma)) return <FirmarConsentimiento solicitudId={solicitudFirma} />;
+  if (recuperacion) return <RecuperarPassword recuperacion={recuperacion} onTerminar={terminarRecuperacion} />;
   if (restaurando) return null; // evita parpadeo del login mientras se restaura la sesión
-  if (!usuario) return <Login onLogin={handleLogin} />;
+  if (!usuario) return <Login onLogin={handleLogin} aviso={avisoLogin} />;
 
   const esAdmin = usuario?.rol === "admin";
   const permisos = getPermisos(usuario);
@@ -175,6 +220,7 @@ export default function App() {
       carros:            { id: "carros",             label: "Carros",       icon: "carro", badge: alertCarros },
       bolsos:            { id: "bolsos",             label: "Medicamentos", icon: "bolso", badge: alertBolso },
       reportes:          { id: "reportes",           label: "Reportes",     icon: "report" },
+      cierreEvento:      { id: "cierreEvento",       label: "Cierre",       icon: "report" },
       costos:            { id: "costos",             label: "Valorización", icon: "report" },
       rentabilidad:      { id: "rentabilidad",       label: "Rentabilidad", icon: "report" },
       historialPaciente: { id: "historialPaciente",  label: "Historial",    icon: "med" },
@@ -190,7 +236,7 @@ export default function App() {
     if (esAdmin) return {
       primary: [T.dashboard, T.atenciones, T.carros, T.reportes],
       more: [
-        T.costos, T.rentabilidad, T.eventos, T.historialPaciente, T.historialMeds, T.logsAuditoria, T.usuarios,
+        T.cierreEvento, T.costos, T.rentabilidad, T.eventos, T.historialPaciente, T.historialMeds, T.logsAuditoria, T.usuarios,
         T.configuracion, T.preciosMeds, T.preciosKine, T.insumosGrales,
         T.bolsos, T.bolsoKine, T.atencionMedica, T.atencionKine,
         T.masoterapia, T.adminMedicamentos, T.colaTriaje,
@@ -240,6 +286,7 @@ export default function App() {
     ]},
     { id: "g-finanzas", label: "Finanzas", items: [
       esAdmin && { id: "reportes", label: "Reportes", icon: "report" },
+      esAdmin && { id: "cierreEvento", label: "Cierre de evento", icon: "report" },
       esAdmin && { id: "rentabilidad", label: "Rentabilidad", icon: "report" },
       esAdmin && { id: "costos", label: "Valorización", icon: "report" },
       esAdmin && { id: "preciosMeds", label: "Precios Medicamentos", icon: "bolso" },
@@ -344,7 +391,7 @@ export default function App() {
           <div>
             <div style={{ marginBottom: 24 }}>
               <div style={S.title}>Atenciones Mensuales 🏥</div>
-              <div style={S.subtitle}>Registro mensual · Todas las atenciones del sistema</div>
+              <div style={S.subtitle}>Atenciones del evento seleccionado (por defecto, el evento activo)</div>
             </div>
             <VistaAtenciones usuario={usuario} industria={industria} />
           </div>
@@ -436,6 +483,15 @@ export default function App() {
             <VistaReportes usuario={usuario} esAdmin={esAdmin} />
           </div>
         )}
+        {tab === "cierreEvento" && tienePermiso("cierreEvento", usuario, esAdmin) && (
+          <div>
+            <div style={{ marginBottom: 24 }}>
+              <div style={S.title}>Cierre de evento</div>
+              <div style={S.subtitle}>Reporte para la clínica: atenciones, insumos y rollos, sin datos de pacientes</div>
+            </div>
+            <CierreEvento usuario={usuario} />
+          </div>
+        )}
         {tab === "costos" && tienePermiso("costos", usuario, esAdmin) && (
           <div>
             <div style={{ marginBottom: 24 }}>
@@ -523,6 +579,7 @@ export default function App() {
       <Toaster />
       <ConfirmHost />
       <OfflineBanner />
+      <InstalarApp />
 
       {isMobile && (
         <>

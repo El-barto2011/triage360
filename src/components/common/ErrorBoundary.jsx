@@ -24,7 +24,7 @@ export class ErrorBoundary extends React.Component {
     return (
       <div style={{
         minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
-        background: "#0d1b24", color: "#e8f0f8", fontFamily: "'DM Sans', sans-serif", padding: 24, textAlign: "center",
+        background: "#0d1b24", color: "#e8f0f8", fontFamily: "inherit", padding: 24, textAlign: "center",
       }}>
         <div style={{ maxWidth: 420 }}>
           <div style={{ fontSize: 48, marginBottom: 12 }}>⚠️</div>

@@ -1,13 +1,28 @@
 import { useState, useEffect } from "react";
 import { C, S } from "../../config/theme";
 import { SUPABASE_URL, SUPABASE_KEY, saveSession, clearSession } from "../../config/supabase";
+import { solicitarRecuperacion } from "../../config/password";
 
-export function Login({ onLogin }) {
+export function Login({ onLogin, aviso = "" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [anima, setAnima] = useState(false);
+  const [modo, setModo] = useState("login");        // "login" | "recuperar"
+  const [mensaje, setMensaje] = useState(aviso);    // avisos de éxito (verde)
+
+  const pedirRecuperacion = async () => {
+    if (!email) { setError("Ingresa tu email"); return; }
+    setLoading(true); setError(""); setMensaje("");
+    const r = await solicitarRecuperacion(email, window.location.origin);
+    setLoading(false);
+    if (!r.ok) { setError(r.error); return; }
+    // Mismo mensaje exista o no la cuenta: no revela qué correos están registrados.
+    setMensaje("Si el correo está registrado, te enviamos un enlace para crear una nueva contraseña. Revisa tu bandeja (y la carpeta de spam).");
+  };
+
+  const cambiarModo = (m) => { setModo(m); setError(""); setMensaje(""); };
 
   // La animación del logo parte SOLO si el navegador está renderizando frames
   // de verdad (2 rAF seguidos). Si no, el logo queda visible estático.
@@ -19,7 +34,7 @@ export function Login({ onLogin }) {
 
   const handleLogin = async () => {
     if (!email || !password) { setError("Ingresa tu email y contraseña"); return; }
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setMensaje("");
     try {
       const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
         method: "POST",
@@ -58,9 +73,8 @@ export function Login({ onLogin }) {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'DM Sans', sans-serif" }}>
-      <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-      <div style={{ width: 420, padding: 48, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 20 }}>
+    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit", padding: 16, boxSizing: "border-box" }}>
+      <div style={{ width: 420, maxWidth: "100%", boxSizing: "border-box", padding: "clamp(24px, 7vw, 48px)", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 20 }}>
         <div style={{ textAlign: "center", marginBottom: 36 }}>
           {/* Logo animado: el anillo de triaje se dibuja verde→amarillo→rojo, late la cruz y aparece el nombre */}
           <svg viewBox="0 0 320 100" xmlns="http://www.w3.org/2000/svg" className={anima ? "t360-anima" : ""} style={{ width: "100%", maxWidth: 300, margin: "0 auto 8px", display: "block" }}>
@@ -88,33 +102,53 @@ export function Login({ onLogin }) {
               <path className="t360-arco t360-a3" d="M 20.56 67 A 34 34 0 0 1 40.92 17.24" fill="none" stroke="#F87171" strokeWidth="10" strokeLinecap="round"/>
             </g>
             <g className="t360-cruz">
-              <rect x="37" y="44" width="26" height="13" rx="3.5" fill="#FFFFFF"/>
-              <rect x="43.5" y="37.5" width="13" height="26" rx="3.5" fill="#FFFFFF"/>
+              <rect x="37" y="44" width="26" height="13" rx="3.5" fill={C.text}/>
+              <rect x="43.5" y="37.5" width="13" height="26" rx="3.5" fill={C.text}/>
             </g>
             <g className="t360-nombre">
-              <text x="104" y="56" fill="#e8f0f8" fontSize="27" fontFamily="'DM Sans', Arial, sans-serif" fontWeight="800" letterSpacing="-0.5">
-                TRIAGE<tspan fill="#00c2a8">360</tspan>
+              <text x="104" y="56" fill={C.text} fontSize="27" fontFamily="inherit" fontWeight="800" letterSpacing="-0.5">
+                TRIAGE<tspan fill={C.accent}>360</tspan>
               </text>
             </g>
             <g className="t360-tag">
-              <text x="105" y="74" fill="#7a90a8" fontSize="9" fontFamily="'DM Sans', Arial, sans-serif" letterSpacing="3">GESTIÓN CLÍNICA INTELIGENTE</text>
+              <text x="105" y="74" fill={C.textMuted} fontSize="9" fontFamily="inherit" letterSpacing="3">GESTIÓN CLÍNICA INTELIGENTE</text>
             </g>
           </svg>
         </div>
+        {modo === "recuperar" && (
+          <div style={{ fontSize: 13, color: C.textMuted, marginBottom: 16 }}>
+            Escribe tu email y te enviaremos un enlace para crear una nueva contraseña.
+          </div>
+        )}
         <div style={{ marginBottom: 16 }}>
-          <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 }}>Email</label>
-          <input style={S.input} type="email" placeholder="tu@email.com" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === "Enter" && handleLogin()} />
+          <label htmlFor="login-email" style={{ display: "block", fontSize: 11, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 }}>Email</label>
+          <input id="login-email" style={S.input} type="email" placeholder="tu@email.com" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === "Enter" && (modo === "login" ? handleLogin() : pedirRecuperacion())} />
         </div>
-        <div style={{ marginBottom: 24 }}>
-          <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 }}>Contraseña</label>
-          <input style={S.input} type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === "Enter" && handleLogin()} />
+        {modo === "login" && (
+          <div style={{ marginBottom: 8 }}>
+            <label htmlFor="login-password" style={{ display: "block", fontSize: 11, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 }}>Contraseña</label>
+            <input id="login-password" style={S.input} type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === "Enter" && handleLogin()} />
+          </div>
+        )}
+        <div style={{ textAlign: "right", marginBottom: 16 }}>
+          <button type="button" onClick={() => cambiarModo(modo === "login" ? "recuperar" : "login")}
+            style={{ background: "none", border: "none", padding: 0, color: C.accent, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+            {modo === "login" ? "¿Olvidaste tu contraseña?" : "← Volver a ingresar"}
+          </button>
         </div>
-        {error && <div style={{ background: C.redDim, border: `1px solid ${C.red}30`, borderRadius: 8, padding: "10px 14px", fontSize: 13, color: C.red, marginBottom: 16 }}>{error}</div>}
-        <button style={{ ...S.btn("primary"), width: "100%", padding: "12px", fontSize: 15, opacity: loading ? 0.7 : 1 }} onClick={handleLogin} disabled={loading}>
-          {loading ? "Ingresando..." : "Ingresar"}
-        </button>
+        {mensaje && <div role="status" style={{ background: C.accentDim, border: `1px solid ${C.accent}30`, borderRadius: 8, padding: "10px 14px", fontSize: 13, color: C.accent, marginBottom: 16 }}>{mensaje}</div>}
+        {error && <div role="alert" style={{ background: C.redDim, border: `1px solid ${C.red}30`, borderRadius: 8, padding: "10px 14px", fontSize: 13, color: C.red, marginBottom: 16 }}>{error}</div>}
+        {modo === "login" ? (
+          <button style={{ ...S.btn("primary"), width: "100%", padding: "12px", fontSize: 15, opacity: loading ? 0.7 : 1 }} onClick={handleLogin} disabled={loading}>
+            {loading ? "Ingresando..." : "Ingresar"}
+          </button>
+        ) : (
+          <button style={{ ...S.btn("primary"), width: "100%", padding: "12px", fontSize: 15, opacity: loading ? 0.7 : 1 }} onClick={pedirRecuperacion} disabled={loading}>
+            {loading ? "Enviando..." : "Enviar enlace"}
+          </button>
+        )}
         <div style={{ marginTop: 20, padding: "12px 14px", background: C.surface2, borderRadius: 8, fontSize: 12, color: C.textMuted }}>
-          <strong>💡 ¿Primera vez o olvidaste tu contraseña?</strong> Pide tu acceso al administrador de tu organización.
+          <strong>💡 ¿Primera vez?</strong> Pide tu acceso al administrador de tu organización.
         </div>
       </div>
     </div>

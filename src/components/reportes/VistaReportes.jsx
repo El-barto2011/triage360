@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { C } from "../../config/theme";
-import { sb, getToken } from "../../config/supabase";
+import { sb, sbAll } from "../../config/supabase";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel,
   getFilteredRowModel, getPaginationRowModel, flexRender,
@@ -18,7 +18,7 @@ import { Separator } from "../ui/separator";
 import { cn } from "../../lib/utils";
 import { confirmDialog } from "../ui/confirm";
 import { selectCls } from "../common/FormControls";
-import { hoyLocal } from "../../config/fechas";
+import { hoyLocal, momentoAtencion, horaDeAtencion, fechaCortaAtencion } from "../../config/fechas";
 import {
   BarChart2, Download, Lock, Search, ArrowUpDown,
   Pill, Package, Stethoscope, Activity, Waves,
@@ -151,17 +151,21 @@ export function VistaReportes({ usuario, esAdmin }) {
       ? `evento_id=eq.${eventoObj.id}`
       : `evento=eq.${encodeURIComponent(eventoSeleccionado)}`;
     const [atencionesKine, atencionesMed, masoterapiaMasiva, fichasMasoterapia] = await Promise.all([
-      sb(`atenciones_kinesiologia?${porEvento}&deleted_at=is.null`, {}, usuario?.token),
-      sb(`atenciones_medicas?${porEvento}&deleted_at=is.null`,      {}, usuario?.token),
-      sb(`atenciones_masoterapia_masiva?${porEvento}`,              {}, usuario?.token),
-      sb(`fichas_masoterapia?${porEvento}&deleted_at=is.null`,      {}, usuario?.token),
+      sbAll(`atenciones_kinesiologia?${porEvento}&deleted_at=is.null`, {}, usuario?.token),
+      sbAll(`atenciones_medicas?${porEvento}&deleted_at=is.null`,      {}, usuario?.token),
+      sbAll(`atenciones_masoterapia_masiva?${porEvento}`,              {}, usuario?.token),
+      sbAll(`fichas_masoterapia?${porEvento}&deleted_at=is.null`,      {}, usuario?.token),
     ]);
     // administracion_medicamentos no tiene columna de evento: se obtiene por las atenciones del evento
     // (antes se consultaba ?evento=eq… y la consulta fallaba en cada reporte).
     const idsAtenciones = (atencionesMed || []).map(a => a.id);
-    const adminMed = idsAtenciones.length > 0
-      ? await sb(`administracion_medicamentos?atencion_id=in.(${idsAtenciones.join(",")})&order=created_at.desc`, {}, usuario?.token)
-      : [];
+    // En tandas de 200 ids: con miles de atenciones la URL sería demasiado larga
+    const adminMed = [];
+    for (let i = 0; i < idsAtenciones.length; i += 200) {
+      const tanda = idsAtenciones.slice(i, i + 200);
+      const parte = await sbAll(`administracion_medicamentos?atencion_id=in.(${tanda.join(",")})&order=created_at.desc`, {}, usuario?.token);
+      if (Array.isArray(parte)) adminMed.push(...parte);
+    }
 
     let costos = [];
     if (esAdmin) costos = await sb("costos_insumos", {}, usuario?.token) || [];
@@ -230,9 +234,55 @@ export function VistaReportes({ usuario, esAdmin }) {
     document.body.removeChild(link);
   };
 
+  /* ── Detalle clínico por paciente (solo admin) ───────────
+     Antes viajaba como CSV adjunto en el correo de cierre. Ahora se genera aquí,
+     en el navegador, con la sesión del admin (las reglas de la base deciden qué ve). */
+  const exportarDetalleClinico = async () => {
+    if (!esAdmin) return;
+    const eventoObj = eventos.find(e => e.nombre_evento === eventoSeleccionado);
+    if (!eventoObj) return;
+    const id = Number(eventoObj.id);
+    const opts = { _silent: true };
+    const [medicas, kines, fichas, masivas, consumos] = await Promise.all([
+      sb(`atenciones_medicas?evento_id=eq.${id}&deleted_at=is.null&select=created_at,paciente_nombre,paciente_rut,paciente_edad,codigo_triaje,motivo_consulta,diagnostico,tratamiento,medico_nombre,es_emergencia&order=created_at`, opts, usuario?.token),
+      sb(`atenciones_kinesiologia?evento_id=eq.${id}&deleted_at=is.null&select=created_at,paciente_nombre,paciente_rut,motivo_consulta,evaluacion_inicial,tratamiento_realizado,kinesiologo_nombre&order=created_at`, opts, usuario?.token),
+      sb(`fichas_masoterapia?evento_id=eq.${id}&deleted_at=is.null&select=created_at,paciente_nombre,zona_afectada,dolor_inicial,dolor_posterior,duracion_minutos,masoterapeuta_nombre&order=created_at`, opts, usuario?.token),
+      sb(`atenciones_masoterapia_masiva?evento_id=eq.${id}&select=masajes_realizados`, opts, usuario?.token),
+      sb(`consumos_evento?evento_id=eq.${id}&origen=neq.prescripcion&select=item_nombre,cantidad,precio_unitario`, opts, usuario?.token),
+    ]);
+    if ([medicas, kines, fichas, masivas, consumos].some(r => r === null)) {
+      toast({ title: "No se pudo generar el detalle", description: "Revisa tu conexión e intenta nuevamente", variant: "destructive" });
+      return;
+    }
+    const fmtF = (d) => d ? new Date(d).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const masajesTotal = masivas.reduce((a, m) => a + (Number(m.masajes_realizados) || 0), 0);
+    const costoInsumos = consumos.reduce((a, c) => a + Number(c.cantidad || 0) * Number(c.precio_unitario || 0), 0);
+    let csv = "﻿DETALLE CLINICO DEL EVENTO;" + esc(eventoObj.nombre_evento) + "\nGenerado;" + esc(fmtF(new Date().toISOString())) + "\n\n";
+    csv += "ATENCIONES MEDICAS (" + medicas.length + ")\nFecha;Paciente;RUT;Edad;Triaje;Emergencia;Motivo;Diagnostico;Tratamiento;Profesional\n";
+    medicas.forEach(a => { csv += [fmtF(a.created_at), a.paciente_nombre, a.paciente_rut, a.paciente_edad, a.codigo_triaje, a.es_emergencia ? "SI" : "NO", a.motivo_consulta, a.diagnostico, a.tratamiento, a.medico_nombre].map(esc).join(";") + "\n"; });
+    csv += "\nKINESIOLOGIA (" + kines.length + ")\nFecha;Paciente;RUT;Motivo;Evaluacion;Tratamiento;Profesional\n";
+    kines.forEach(a => { csv += [fmtF(a.created_at), a.paciente_nombre, a.paciente_rut, a.motivo_consulta, a.evaluacion_inicial, a.tratamiento_realizado, a.kinesiologo_nombre].map(esc).join(";") + "\n"; });
+    csv += "\nMASOTERAPIA FICHAS (" + fichas.length + ")\nFecha;Paciente;Zona;Dolor inicial;Dolor final;Duracion (min);Profesional\n";
+    fichas.forEach(a => { csv += [fmtF(a.created_at), a.paciente_nombre, a.zona_afectada, a.dolor_inicial, a.dolor_posterior, a.duracion_minutos, a.masoterapeuta_nombre].map(esc).join(";") + "\n"; });
+    csv += "\nMASAJES MASIVOS;" + masajesTotal + "\n";
+    csv += "\nINSUMOS CONSUMIDOS (" + consumos.length + ")\nItem;Cantidad;Precio unitario;Total\n";
+    consumos.forEach(c => { csv += [c.item_nombre, c.cantidad, c.precio_unitario ?? "sin precio", c.precio_unitario ? Number(c.cantidad) * Number(c.precio_unitario) : ""].map(esc).join(";") + "\n"; });
+    csv += "\nCOSTO TOTAL INSUMOS;" + esc("$" + Math.round(costoInsumos).toLocaleString("es-CL")) + "\n";
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `detalle_clinico_${String(eventoObj.nombre_evento).replace(/[^a-zA-Z0-9]+/g, "_").slice(0, 40)}_${hoyLocal()}.csv`);
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   /* ── Export Excel (.xlsx) ───────────────────────────── */
-  const exportarExcel = () => {
-    if (!datosReporte) return;
+  const construirExcelInterno = () => {
+    if (!datosReporte) return null;
     const wb   = XLSX.utils.book_new();
     const slug = datosReporte.evento.replace(/\s/g, "_");
     const hoy  = new Date().toLocaleDateString("es-CL");
@@ -262,7 +312,7 @@ export function VistaReportes({ usuario, esAdmin }) {
           Motivo:           a.motivo_consulta  || "",
           "Médico/Enfermero": (a.medico_nombre || a.enfermero_nombre || "").split("@")[0],
           Diagnóstico:      a.diagnostico      || "",
-          Fecha:            a.created_at ? new Date(a.created_at).toLocaleString("es-CL") : "",
+          Fecha:            fechaCortaAtencion(a) + " " + horaDeAtencion(a),
         }))
       );
       XLSX.utils.book_append_sheet(wb, ws, "Atenciones Médicas");
@@ -276,7 +326,7 @@ export function VistaReportes({ usuario, esAdmin }) {
           Edad:          a.paciente_edad   || "",
           "Kinesiólogo/a": (a.kinesiologo_nombre || "").split("@")[0],
           Motivo:        a.motivo_consulta || "",
-          Fecha:         a.created_at ? new Date(a.created_at).toLocaleString("es-CL") : "",
+          Fecha:         fechaCortaAtencion(a) + " " + horaDeAtencion(a),
         }))
       );
       XLSX.utils.book_append_sheet(wb, ws, "Kinesiología");
@@ -327,7 +377,118 @@ export function VistaReportes({ usuario, esAdmin }) {
       XLSX.utils.book_append_sheet(wb, ws, "Costos");
     }
 
-    XLSX.writeFile(wb, `reporte_${slug}_${hoyLocal()}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["USO INTERNO — CONFIDENCIAL"],["Contiene datos personales y datos de salud (datos sensibles, Ley 20.584 y Ley 19.628)."],["No enviar a clientes, organizadores ni terceros."],["Para entregar a terceros use el Excel anonimizado."]]), "AVISO");
+    return { wb, slug };
+  };
+
+
+  /* ── Excel ANONIMIZADO (por defecto; apto para entregar al cliente) ──
+     Sin nombre, RUT/pasaporte ni texto clínico libre (motivo, diagnóstico,
+     tratamiento). Edad en tramos. Paciente = código correlativo. */
+  const tramoEdad = (e) => {
+    const n = parseInt(e, 10);
+    if (!n && n !== 0) return "s/d";
+    if (n < 18) return "<18";
+    if (n < 30) return "18-29";
+    if (n < 40) return "30-39";
+    if (n < 50) return "40-49";
+    if (n < 60) return "50-59";
+    return "60+";
+  };
+  const etiquetaEstado = (e) => ({ alta: "Alta", en_espera: "En espera", en_atencion: "En atención", derivado: "Derivado", trasladado: "Trasladado" }[e] || (e ? String(e) : "Alta"));
+  const contar = (arr, fn) => {
+    const m = new Map();
+    arr.forEach(x => { const k = fn(x); m.set(k, (m.get(k) || 0) + 1); });
+    return [...m.entries()].sort((x, y) => String(x[0]).localeCompare(String(y[0]), "es"));
+  };
+
+  const construirExcelAnonimo = () => {
+    if (!datosReporte) return null;
+    const wb   = XLSX.utils.book_new();
+    const slug = datosReporte.evento.replace(/\s/g, "_");
+    const med  = [...(datosReporte.atencionesMed  || [])].sort((x, y) => momentoAtencion(x) - momentoAtencion(y));
+    const kine = [...(datosReporte.atencionesKine || [])].sort((x, y) => momentoAtencion(x) - momentoAtencion(y));
+
+    const resumen = [
+      ["REPORTE DE EVENTO (DATOS ANONIMIZADOS)", datosReporte.evento],
+      ["Fecha de generación", new Date().toLocaleDateString("es-CL")],
+      [],
+      ["RESUMEN GENERAL", ""],
+      ["Atenciones Médicas / Enfermería", datosReporte.totalMedicas],
+      ["Atenciones Kinesiología",         datosReporte.totalKine],
+      ["Masajes Masivos",                 datosReporte.totalMasajes],
+      ["Fichas Masoterapia",              datosReporte.totalFichasMasoterapia],
+      [],
+      ["ATENCIONES POR CÓDIGO DE TRIAJE", ""],
+      ...contar(med, a => a.codigo_triaje || "s/d"),
+      [],
+      ["ATENCIONES POR DESTINO / ESTADO", ""],
+      ...contar(med, a => etiquetaEstado(a.estado_atencion)),
+      [],
+      ["ATENCIONES POR TRAMO DE EDAD", ""],
+      ...contar([...med, ...kine], a => tramoEdad(a.paciente_edad)),
+      [],
+      ["Nota", "Este archivo no contiene nombres, RUT/pasaporte, diagnósticos ni descripciones clínicas. Se entrega solo para fines estadísticos y de control del servicio."],
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumen), "Resumen");
+
+    const filas = [
+      ...med.map(a  => ({ t: "Médica/Enfermería", a, prof: (a.medico_nombre || a.enfermero_nombre || a.paramedico_nombre || "").split("@")[0] })),
+      ...kine.map(a => ({ t: "Kinesiología",       a, prof: (a.kinesiologo_nombre || "").split("@")[0] })),
+    ].sort((x, y) => momentoAtencion(x.a) - momentoAtencion(y.a));
+    if (filas.length > 0) {
+      const ws = XLSX.utils.json_to_sheet(filas.map((r, i) => ({
+        "N°":            `A-${String(i + 1).padStart(3, "0")}`,
+        Fecha:           fechaCortaAtencion(r.a),
+        Hora:            horaDeAtencion(r.a),
+        Tipo:            r.t,
+        Triaje:          r.a.codigo_triaje || "",
+        "Tramo de edad": tramoEdad(r.a.paciente_edad),
+        Categoría:       r.a.categoria_paciente || "",
+        "Destino/Estado": r.t === "Médica/Enfermería" ? etiquetaEstado(r.a.estado_atencion) : "",
+        Profesional:     r.prof,
+      })));
+      XLSX.utils.book_append_sheet(wb, ws, "Atenciones");
+    }
+
+    const medRows = [
+      ["MEDICAMENTOS UTILIZADOS (TOTALES)"], ["Nombre", "Cantidad", "Vía"],
+      ...datosReporte.medicamentosUsados.map(m => [m.nombre, m.cantidad, m.via || ""]),
+      [],
+      ["INSUMOS UTILIZADOS (TOTALES)"], ["Nombre", "Cantidad", "Unidad"],
+      ...datosReporte.insumosUsados.map(i => [i.nombre, i.cantidad, i.unidad || ""]),
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(medRows), "Medicamentos e insumos");
+    return { wb, slug };
+  };
+
+  /* Descarga con aviso de confidencialidad + registro de auditoría */
+  const exportarExcel = async (modo = "anonimo") => {
+    if (!datosReporte) return;
+    const interno = modo === "interno" && esAdmin;
+    const ok = await confirmDialog({
+      title: interno ? "Descargar versión INTERNA (con datos personales)" : "Descargar Excel anonimizado",
+      description: interno
+        ? "Este archivo contiene nombres, edades y datos clínicos de pacientes (datos sensibles, Ley 20.584). Es de uso interno y NO debe enviarse a clientes ni terceros. La descarga quedará registrada a tu nombre."
+        : "Este archivo no incluye nombres, RUT ni datos clínicos de los pacientes; solo estadísticas y atenciones identificadas con un código. La descarga quedará registrada.",
+      confirmText: "Descargar",
+      cancelText: "Cancelar",
+      variant: interno ? "danger" : undefined,
+    });
+    if (!ok) return;
+    const r = interno ? construirExcelInterno() : construirExcelAnonimo();
+    if (!r) return;
+    XLSX.writeFile(r.wb, `reporte_${interno ? "INTERNO_" : ""}${r.slug}_${hoyLocal()}.xlsx`);
+    try {
+      await sb("rpc/fn_registrar_descarga", {
+        method: "POST",
+        body: JSON.stringify({
+          p_evento: datosReporte.evento,
+          p_tipo: interno ? "excel_interno" : "excel_anonimo",
+          p_detalle: { atenciones_medicas: datosReporte.totalMedicas, atenciones_kine: datosReporte.totalKine },
+        }),
+      }, usuario?.token);
+    } catch (e) { /* el registro es best-effort; no bloquea la descarga */ }
   };
 
   /* ── Export PDF ─────────────────────────────────────── */
@@ -382,13 +543,13 @@ export function VistaReportes({ usuario, esAdmin }) {
       y += 4;
       autoTable(doc, {
         startY: y,
-        head: [["Paciente", "Triaje", "Motivo", "Médico", "Fecha"]],
-        body: datosReporte.atencionesMed.map(a => [
-          a.paciente_nombre || "",
+        head: [["N°", "Triaje", "Tramo edad", "Profesional", "Fecha"]],
+        body: datosReporte.atencionesMed.map((a, i) => [
+          `A-${String(i + 1).padStart(3, "0")}`,
           a.codigo_triaje   || "",
-          (a.motivo_consulta || "").substring(0, 35),
-          (a.medico_nombre || a.enfermero_nombre || "").split("@")[0],
-          a.created_at ? new Date(a.created_at).toLocaleDateString("es-CL") : "",
+          tramoEdad(a.paciente_edad),
+          (a.medico_nombre || a.enfermero_nombre || a.paramedico_nombre || "").split("@")[0],
+          fechaCortaAtencion(a),
         ]),
         theme: "striped",
         headStyles: { fillColor: [88, 166, 255] },
@@ -406,12 +567,12 @@ export function VistaReportes({ usuario, esAdmin }) {
       y += 4;
       autoTable(doc, {
         startY: y,
-        head: [["Paciente", "Kinesiólogo/a", "Motivo", "Fecha"]],
-        body: datosReporte.atencionesKine.map(a => [
-          a.paciente_nombre || "",
+        head: [["N°", "Kinesiólogo/a", "Tramo edad", "Fecha"]],
+        body: datosReporte.atencionesKine.map((a, i) => [
+          `K-${String(i + 1).padStart(3, "0")}`,
           (a.kinesiologo_nombre || "").split("@")[0],
-          (a.motivo_consulta || "").substring(0, 45),
-          a.created_at ? new Date(a.created_at).toLocaleDateString("es-CL") : "",
+          tramoEdad(a.paciente_edad),
+          fechaCortaAtencion(a),
         ]),
         theme: "striped",
         headStyles: { fillColor: [0, 194, 168] },
@@ -489,19 +650,16 @@ export function VistaReportes({ usuario, esAdmin }) {
       body: JSON.stringify({ estado: "cerrado", fecha_cierre: new Date().toISOString(), cerrado_por: usuario.id }),
     }, usuario?.token);
     if (res) {
+      // Que salga solo el reporte de cierre en PDF por correo (mismo PDF de "Cierre de evento")
       try {
-        const stats = {
-          total_atenciones: (datosReporte?.totalMedicas || 0) + (datosReporte?.totalKine || 0) + (datosReporte?.totalMasajes || 0) + (datosReporte?.totalFichasMasoterapia || 0),
-          total_profesionales: new Set([...(datosReporte?.atencionesMedicas || []).map(a => a.medico), ...(datosReporte?.atencionesKine || []).map(a => a.kinesiologo)]).size,
-          por_profesional: [],
-        };
-        await fetch("/api/send-email", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${getToken()}` },
-          body: JSON.stringify({ tipo: "reporte_evento", data: { evento_id: eventoObj.id, evento_nombre: eventoObj.nombre_evento || eventoSeleccionado, fecha_cierre: new Date().toISOString(), stats } }),
-        });
-      } catch (err) { console.error("Error al enviar email:", err); }
-      toast({ title: "Evento cerrado ✓", description: "El reporte con CSV adjunto fue enviado por correo" });
+        const r = await fetch("/api/reportes-cierre", { method: "POST" });
+        const j = r.ok ? await r.json().catch(() => ({})) : {};
+        if (r.ok && j.enviados > 0) toast({ title: "Evento cerrado ✓", description: "El reporte de cierre en PDF se envió por correo. El detalle clínico se descarga con \"Detalle clínico (CSV)\"." });
+        else toast({ title: "Evento cerrado ✓", description: "No se pudo enviar el reporte por correo ahora. Se reintenta solo; también puedes descargarlo en Cierre de evento.", variant: "destructive" });
+      } catch (err) {
+        console.error("Error al enviar reporte de cierre:", err);
+        toast({ title: "Evento cerrado ✓", description: "Sin conexión: el reporte por correo se enviará cuando se reintente. También puedes descargarlo en Cierre de evento.", variant: "destructive" });
+      }
       cargarDatos();
     }
   };
@@ -645,12 +803,22 @@ export function VistaReportes({ usuario, esAdmin }) {
                 <Button variant="outline" size="sm" onClick={exportarCSV}>
                   <Download size={13} /> CSV
                 </Button>
-                <Button variant="outline" size="sm" onClick={exportarExcel}>
-                  <FileSpreadsheet size={13} /> Excel
+                <Button variant="outline" size="sm" onClick={() => exportarExcel("anonimo")}>
+                  <FileSpreadsheet size={13} /> Excel anónimo
                 </Button>
+                {esAdmin && (
+                  <Button variant="outline" size="sm" onClick={() => exportarExcel("interno")}>
+                    <FileSpreadsheet size={13} /> Excel interno
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" onClick={exportarPDF}>
                   <FileText size={13} /> PDF
                 </Button>
+                {esAdmin && (
+                  <Button variant="outline" size="sm" onClick={exportarDetalleClinico}>
+                    <Download size={13} /> Detalle clínico (CSV)
+                  </Button>
+                )}
                 {esAdmin && eventoActivo && (
                   <Button variant="destructive" size="sm" onClick={cerrarEvento}>
                     <Lock size={13} /> Cerrar Evento
@@ -680,7 +848,7 @@ export function VistaReportes({ usuario, esAdmin }) {
       {datosReporte && (
         <>
           {/* ── KPI Summary ─────────────────────────────── */}
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { label: "Kinesiología",     value: datosReporte.totalKine,              icon: Activity,    color: C.blue   },
               { label: "Atenciones Méd.",  value: datosReporte.totalMedicas,           icon: Stethoscope, color: C.accent },
