@@ -1,6 +1,11 @@
 import { useState, useEffect } from "react";
 import { C, S, Icon } from "../../config/theme";
 import { sb } from "../../config/supabase";
+import { estadoVenc, diasHastaVenc } from "../../config/constants";
+import { ModalRegistrarLote, ModalLotesInsumo } from "./RegistrarLote";
+import { ScanLine } from "lucide-react";
+
+const fechaCl = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("-") : "");
 
 export function VistaBolsosMedicamentos({ usuario }) {
   const [bolsos, setBolsos] = useState([]);
@@ -10,6 +15,8 @@ export function VistaBolsosMedicamentos({ usuario }) {
   const [editando, setEditando] = useState(null);
   const [formEdit, setFormEdit] = useState({});
   const [bolsosPermitidos, setBolsosPermitidos] = useState([]);
+  const [registrar, setRegistrar] = useState(null); // { insumo } o {} para elegir
+  const [verLotes, setVerLotes] = useState(null);
 
   const esAdmin = usuario?.rol === 'admin';
 
@@ -66,8 +73,9 @@ export function VistaBolsosMedicamentos({ usuario }) {
   const medicamentosBolsoActual = bolsoActual;
 
   const medicamentosCaja = (cajaId) => medicamentosBolsoActual.filter(m => m.cajon === cajaId);
-  const alertasCaja = (cajaId) => medicamentosCaja(cajaId).filter(m => m.stock <= m.minimo).length;
-  const alertasBolso = (nombreBolso) => bolsos.filter(b => b.nombre === nombreBolso && b.stock <= b.minimo).length;
+  const conAlerta = (m) => m.stock <= m.minimo || estadoVenc(m.fecha_vencimiento) !== 'ok';
+  const alertasCaja = (cajaId) => medicamentosCaja(cajaId).filter(conAlerta).length;
+  const alertasBolso = (nombreBolso) => bolsos.filter(b => b.nombre === nombreBolso && conAlerta(b)).length;
 
   const toggleCaja = (cajaId) => setCajaAbierta(prev => prev === cajaId ? null : cajaId);
 
@@ -153,7 +161,7 @@ export function VistaBolsosMedicamentos({ usuario }) {
                     💊 {nombreBolso}
                   </div>
                   <div style={{ fontSize: 12, color: C.textMuted, marginTop: 2 }}>
-                    26 medicamentos
+                    {bolsos.filter(b => b.nombre === nombreBolso).length} medicamentos
                   </div>
                 </div>
                 {alertas > 0 && (
@@ -178,9 +186,14 @@ export function VistaBolsosMedicamentos({ usuario }) {
       <div style={{ flex: 1, padding: 32, overflowY: 'auto' }}>
         {bolsoSel ? (
           <>
-            <div style={{ marginBottom: 32 }}>
-              <div style={S.title}>💊 {bolsoSel}</div>
-              <div style={S.subtitle}>26 medicamentos totales · 3 cajas</div>
+            <div style={{ marginBottom: 32, display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={S.title}>💊 {bolsoSel}</div>
+                <div style={S.subtitle}>{bolsoActual.length} medicamentos totales · 3 cajas</div>
+              </div>
+              <button type="button" onClick={() => setRegistrar({})} style={{ ...S.btn('primary'), display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', fontSize: 14 }}>
+                <ScanLine size={16} /> Escanear caja
+              </button>
             </div>
 
             {/* Grid de cajas */}
@@ -264,6 +277,7 @@ export function VistaBolsosMedicamentos({ usuario }) {
                               <th style={{ ...S.th, textAlign: 'left' }}>Medicamento</th>
                               <th style={{ ...S.th, textAlign: 'center' }}>Stock</th>
                               <th style={{ ...S.th, textAlign: 'center' }}>Mín</th>
+                              <th style={{ ...S.th, textAlign: 'center' }}>Vence</th>
                               <th style={{ ...S.th, textAlign: 'center' }}>Acciones</th>
                             </tr>
                           </thead>
@@ -303,6 +317,17 @@ export function VistaBolsosMedicamentos({ usuario }) {
                                       <span style={{ color: C.textMuted }}>{med.minimo}</span>
                                     )}
                                   </td>
+                                  <td style={{ padding: '10px', textAlign: 'center', fontSize: 12 }}>
+                                    {med.fecha_vencimiento ? (
+                                      <span style={{ color: estadoVenc(med.fecha_vencimiento) === 'vencido' ? C.red : estadoVenc(med.fecha_vencimiento) === 'proximo' ? C.yellow : C.text, fontWeight: estadoVenc(med.fecha_vencimiento) === 'ok' ? 400 : 700 }}>
+                                        {fechaCl(med.fecha_vencimiento)}
+                                        {estadoVenc(med.fecha_vencimiento) === 'vencido' && ' · vencido'}
+                                        {estadoVenc(med.fecha_vencimiento) === 'proximo' && ` · ${diasHastaVenc(med.fecha_vencimiento)} días`}
+                                      </span>
+                                    ) : (
+                                      <span style={{ color: C.textFaint }}>Sin fecha</span>
+                                    )}
+                                  </td>
                                   <td style={{ padding: '10px', textAlign: 'center' }}>
                                     {editandoEste ? (
                                       <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
@@ -314,9 +339,14 @@ export function VistaBolsosMedicamentos({ usuario }) {
                                         </button>
                                       </div>
                                     ) : (
-                                      <button onClick={() => iniciarEdicion(med)} style={{ ...S.btn('ghost'), padding: '4px 12px', fontSize: 12 }}>
-                                        Editar
-                                      </button>
+                                      <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
+                                        <button onClick={() => iniciarEdicion(med)} style={{ ...S.btn('ghost'), padding: '4px 12px', fontSize: 12 }}>
+                                          Editar
+                                        </button>
+                                        <button onClick={() => setVerLotes(med)} aria-label={`Lotes de ${med.nombre_insumo}`} style={{ ...S.btn('ghost'), padding: '4px 12px', fontSize: 12 }}>
+                                          Lotes
+                                        </button>
+                                      </div>
                                     )}
                                   </td>
                                 </tr>
@@ -337,6 +367,26 @@ export function VistaBolsosMedicamentos({ usuario }) {
           </div>
         )}
       </div>
+      {registrar && (
+        <ModalRegistrarLote
+          items={registrar.insumo ? [registrar.insumo] : bolsoActual}
+          insumoInicial={registrar.insumo}
+          titulo={registrar.insumo ? `${bolsoSel} · ${registrar.insumo.nombre_insumo}` : bolsoSel}
+          usuario={usuario}
+          onGuardado={cargarBolsos}
+          onCerrar={() => setRegistrar(null)}
+        />
+      )}
+      {verLotes && !registrar && (
+        <ModalLotesInsumo
+          insumo={verLotes}
+          usuario={usuario}
+          puedeEditar
+          onCambio={cargarBolsos}
+          onAgregar={() => setRegistrar({ insumo: verLotes })}
+          onCerrar={() => setVerLotes(null)}
+        />
+      )}
     </div>
   );
 }
