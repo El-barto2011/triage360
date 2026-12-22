@@ -17,6 +17,9 @@ import { ArrowUpDown, Search, Save, Pencil, X, ScanLine, Layers } from "lucide-r
 
 const fechaCl = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("-") : "");
 
+const ORDEN_INSUMO = [{ id: "nombre_insumo", desc: false }];
+const porNombre = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true, sensitivity: "base" });
+
 const CARRO_COLORS = [C.blue, C.purple, C.orange, C.yellow, C.green, C.red, C.accent];
 
 export function VistaCarrosClinicosDB({ usuario }) {
@@ -31,7 +34,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
   const [verLotes,        setVerLotes]        = useState(null);  // insumo
 
   /* TanStack state */
-  const [sorting,      setSorting]      = useState([]);
+  const [sorting,      setSorting]      = useState(ORDEN_INSUMO);
   const [globalFilter, setGlobalFilter] = useState("");
 
   const esAdmin = usuario?.rol === "admin";
@@ -43,7 +46,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
       if (data) {
         setCarros(data);
         setCarrosPermitidos(["Carro 1","Carro 2","Carro 3","Carro 4","Carro 5","Carro 6","Carro 7"]);
-        if (data.length > 0 && !carroSel) setCarroSel(data[0].nombre);
+        if (data.length > 0 && !carroSel) setCarroSel([...new Set(data.map(c => c.nombre))].sort(porNombre)[0]);
       }
     } else {
       const eventos = await sb("equipos_evento?estado=eq.activo", {}, usuario?.token);
@@ -65,7 +68,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
         if (data) {
           const filtrados = data.filter(c => carrosAsignados.includes(c.nombre));
           setCarros(filtrados);
-          if (filtrados.length > 0 && !carroSel) setCarroSel(filtrados[0].nombre);
+          if (filtrados.length > 0 && !carroSel) setCarroSel([...new Set(filtrados.map(c => c.nombre))].sort(porNombre)[0]);
         }
       }
     }
@@ -75,13 +78,13 @@ export function VistaCarrosClinicosDB({ usuario }) {
   useEffect(() => { cargarCarros(); }, []);
 
   /* ── Helpers (unchanged) ────────────────────────────── */
-  const carroActual       = carros.filter(c => c.nombre === carroSel);
+  const carroActual       = carros.filter(c => c.nombre === carroSel).sort((a, b) => porNombre(a.nombre_insumo, b.nombre_insumo));
   const insumosCajon      = (id) => carroActual.filter(i => i.cajon === id);
   const conAlerta         = (i)  => i.stock <= i.minimo || estadoVenc(i.fecha_vencimiento) !== "ok";
   const alertasCajon      = (id) => insumosCajon(id).filter(conAlerta).length;
   const alertasCarro      = (n)  => carros.filter(c => c.nombre === n && conAlerta(c)).length;
-  const carrosUnicos      = [...new Set(carros.map(c => c.nombre))];
-  const toggleCajon       = (id) => { setCajonAbierto(p => p === id ? null : id); setGlobalFilter(""); setSorting([]); };
+  const carrosUnicos      = [...new Set(carros.map(c => c.nombre))].sort(porNombre);
+  const toggleCajon       = (id) => { setCajonAbierto(p => p === id ? null : id); setGlobalFilter(""); setSorting(ORDEN_INSUMO); };
 
   const abrirEditar  = (insumo) => { setEditando(insumo.id); setFormEdit({ stock: insumo.stock, minimo: insumo.minimo }); };
   const cancelarEdit = ()       => setEditando(null);
@@ -105,7 +108,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
           className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider hover:text-foreground transition-colors"
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
         >
-          Medicamento <ArrowUpDown size={11} />
+          Insumo <ArrowUpDown size={11} />
         </button>
       ),
       cell: ({ row }) => (
@@ -276,13 +279,14 @@ export function VistaCarrosClinicosDB({ usuario }) {
 
   /* ── Render ─────────────────────────────────────────── */
   return (
-    <div className="flex gap-4">
+    <div className="flex flex-col md:flex-row gap-4">
 
       {/* ── Sidebar: selección de carro ─────────────────── */}
-      <div className="w-44 shrink-0 space-y-1.5">
+      <div className="md:w-44 md:shrink-0">
         <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: C.textFaint }}>
           Seleccionar carro
         </p>
+        <div className="flex md:flex-col gap-1.5 overflow-x-auto pb-1 md:pb-0">
         {carrosUnicos.map((nombre, idx) => {
           const alertas = alertasCarro(nombre);
           const activo  = carroSel === nombre;
@@ -292,7 +296,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
             <div
               key={nombre}
               onClick={() => { setCarroSel(nombre); setCajonAbierto(null); setGlobalFilter(""); }}
-              className="rounded-lg border p-3 cursor-pointer transition-all"
+              className="rounded-lg border p-3 cursor-pointer transition-all shrink-0 min-w-[7.5rem] md:min-w-0"
               style={{
                 borderLeft:   `3px solid ${color}`,
                 borderColor:  activo ? `${color}50` : C.border,
@@ -306,14 +310,15 @@ export function VistaCarrosClinicosDB({ usuario }) {
                   <span className="text-xs font-bold text-white rounded-full px-1.5 py-0.5" style={{ background: C.red, fontSize: 9 }}>{alertas}</span>
                 )}
               </div>
-              <p className="text-xs mt-0.5" style={{ color: C.textFaint }}>{total} meds.</p>
+              <p className="text-xs mt-0.5" style={{ color: C.textFaint }}>{total} insumos</p>
             </div>
           );
         })}
+        </div>
       </div>
 
       {/* ── Detalle del carro ───────────────────────────── */}
-      <div className="flex-1 space-y-4">
+      <div className="flex-1 min-w-0 space-y-4">
         {carroSel && (
           <>
             {/* Header carro */}
@@ -322,11 +327,11 @@ export function VistaCarrosClinicosDB({ usuario }) {
                 <div>
                   <h2 className="text-xl font-extrabold" style={{ color: carroColor }}>{carroSel}</h2>
                   <p className="text-xs mt-1" style={{ color: C.textMuted }}>
-                    {carroActual.length} medicamentos totales · {CAJONES_META.length} cajones
+                    {carroActual.length} insumos en total · {CAJONES_META.length} cajones
                   </p>
                 </div>
                 {esAdmin && (
-                  <Button variant="teal" className="h-10 px-4 text-sm" onClick={() => setRegistrar({})}>
+                  <Button variant="teal" className="h-11 px-4 text-sm w-full sm:w-auto" onClick={() => setRegistrar({})}>
                     <ScanLine size={16} /> Escanear caja
                   </Button>
                 )}
@@ -334,7 +339,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
             </Card>
 
             {/* Grid de cajones */}
-            <div className="grid grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               {CAJONES_META.map(cj => {
                 const items   = insumosCajon(cj.id);
                 const alertas = alertasCajon(cj.id);
@@ -357,7 +362,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
                     <div className="text-2xl mb-1.5">{cj.emoji}</div>
                     <p className="text-xs font-extrabold uppercase tracking-wider" style={{ color: abierto ? cj.color : C.text }}>{cj.id}</p>
                     <p className="text-xs mt-1 leading-tight" style={{ color: C.textMuted }}>{cj.nombre}</p>
-                    <p className="text-sm font-bold mt-2" style={{ color: cj.color }}>{items.length} items</p>
+                    <p className="text-sm font-bold mt-2" style={{ color: cj.color }}>{items.length} insumos</p>
                     <p className="text-xs mt-1" style={{ color: alertas > 0 ? C.red : C.green }}>
                       {alertas > 0 ? `⚠️ ${alertas} alertas` : "✅ OK"}
                     </p>
@@ -375,7 +380,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
                     <span className="text-lg">{cajonMeta.emoji}</span>
                     {cajonAbierto} — {cajonMeta.nombre}
                     <span className="ml-auto text-xs font-normal text-muted-foreground">
-                      {table.getFilteredRowModel().rows.length} / {tableData.length} items
+                      {table.getFilteredRowModel().rows.length} / {tableData.length} insumos
                     </span>
                   </CardTitle>
                 </CardHeader>
@@ -385,7 +390,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
                   <div className="flex items-center gap-2 max-w-xs">
                     <Search size={14} className="text-muted-foreground shrink-0" />
                     <Input
-                      placeholder="Buscar medicamento..."
+                      placeholder="Buscar insumo..."
                       value={globalFilter}
                       onChange={e => setGlobalFilter(e.target.value)}
                       className="h-8 text-sm"
@@ -393,7 +398,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
                   </div>
 
                   {/* Tabla */}
-                  <div className="rounded-md border" style={{ borderColor: C.border }}>
+                  <div className="rounded-md border overflow-x-auto" style={{ borderColor: C.border }}>
                     <Table>
                       <TableHeader>
                         {table.getHeaderGroups().map(hg => (
@@ -423,7 +428,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
                         ) : (
                           <TableRow>
                             <TableCell colSpan={columns.length} className="h-20 text-center text-sm text-muted-foreground">
-                              {globalFilter ? "Sin resultados para esa búsqueda." : "Sin medicamentos en este cajón."}
+                              {globalFilter ? "Sin resultados para esa búsqueda." : "Sin insumos en este cajón."}
                             </TableCell>
                           </TableRow>
                         )}
