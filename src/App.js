@@ -109,12 +109,15 @@ export default function App() {
   const handleLogout = async () => {
     // Atenciones guardadas sin conexión: intentar enviarlas antes de salir. Si no se puede,
     // la salida se bloquea; solo se descartan si el usuario lo confirma explícitamente.
-    const { pendientes, atenciones } = await prepararCierreSesion();
+    const { pendientes, atenciones, conError } = await prepararCierreSesion();
     if (pendientes > 0) {
       const n = atenciones || pendientes;
+      const avisoError = conError > 0
+        ? `\n\n${conError} registro(s) el servidor los rechazó y siguen guardados "con error": descárgalos desde el aviso inferior antes de descartar.`
+        : "";
       const descartar = await confirmDialog({
         title: "Atenciones sin enviar",
-        description: `Tienes ${n} atención(es) sin enviar. Conéctate a internet para enviarlas antes de salir.\n\nSi descartas, se perderán y no se podrán recuperar.`,
+        description: `Tienes ${n} atención(es) sin enviar. Conéctate a internet para enviarlas antes de salir.${avisoError}\n\nSi descartas, se perderán y no se podrán recuperar.`,
         confirmText: `Descartar ${n} atención(es) y salir`,
         cancelText: "Quedarme",
         variant: "danger",

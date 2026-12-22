@@ -1,4 +1,4 @@
-import { enqueue, getAll, remove, count, esEncolable, esRpcEncolable, conClientUuid, endpointIdempotente, nuevoUuid, __resetMem, SAFELIST, filtrarDe, pendientesDe, descartarDe, subscribe, setUsuarioCola } from "./offlineQueue";
+import { llevaClientUuid, esAtencion, marcarError, conErrorDe, reintentarConErrorDe, enqueue, getAll, remove, count, esEncolable, esRpcEncolable, conClientUuid, endpointIdempotente, nuevoUuid, __resetMem, SAFELIST, filtrarDe, pendientesDe, descartarDe, subscribe, setUsuarioCola } from "./offlineQueue";
 
 // En el entorno de test (jsdom sin IndexedDB) la cola usa el fallback en memoria.
 
@@ -135,5 +135,35 @@ describe("aislamiento por usuario (equipo compartido)", () => {
     await esperar();
     expect(ultimo).toBe(0);
     unsub();
+  });
+});
+
+describe("consentimiento en la cola offline", () => {
+  it("se puede encolar, pero no lleva client_uuid (su tabla no lo tiene)", () => {
+    expect(esEncolable("consentimientos", "POST")).toBe(true);
+    expect(esEncolable("consentimientos", "PATCH")).toBe(false);
+    expect(llevaClientUuid("consentimientos")).toBe(false);
+    expect(llevaClientUuid("atenciones_medicas")).toBe(true);
+    expect(esAtencion("consentimientos")).toBe(false);
+    expect(esAtencion("fichas_masoterapia?select=*")).toBe(true);
+  });
+});
+
+describe("registros con error", () => {
+  beforeEach(() => __resetMem());
+  it("marcar error conserva el dato; reintentar quita la marca; solo toca al dueño", async () => {
+    await enqueue({ endpoint: "atenciones_medicas", body: '{"a":1}', user_id: "u1" });
+    await enqueue({ endpoint: "atenciones_medicas", body: '{"b":2}', user_id: "u2" });
+    const [a, b] = await getAll();
+    await marcarError(a.id, { status: 400, mensaje: "x".repeat(500) });
+    expect((await conErrorDe("u1")).map(i => i.body)).toEqual(['{"a":1}']);
+    expect((await conErrorDe("u1"))[0].error.mensaje).toHaveLength(300);
+    expect(await conErrorDe("u2")).toEqual([]);
+    await reintentarConErrorDe("u2");                                  // otro usuario: no cambia nada
+    expect((await conErrorDe("u1"))).toHaveLength(1);
+    await reintentarConErrorDe("u1");
+    expect(await conErrorDe("u1")).toEqual([]);
+    expect(await count()).toBe(2);
+    expect(b.user_id).toBe("u2");
   });
 });
