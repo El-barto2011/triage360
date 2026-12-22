@@ -1,5 +1,5 @@
 -- 2026-12-22 · Escanear insumos: lotes por caja y catálogo de códigos GTIN
--- ⚠️ NO APLICADA. Requiere el sí de Alfredo antes de correrla en la base real.
+-- ✅ APLICADA en la base real el 2026-12-22 (con el sí de Alfredo). Tablas vacías al aplicar; no se tocaron datos existentes.
 --
 -- Qué agrega:
 --   1) lotes_contenedor: una fila por caja (o grupo de cajas iguales) que entra a un
