@@ -7,6 +7,7 @@ export const COLORES_TRIAJE = { verde: "#22C55E", amarillo: "#FBBF24", rojo: "#E
 /* Frase de la marca, siempre en dos líneas: "Gestión clínica inteligente" / "donde la necesites" */
 export const LEMA_LINEAS = ["Gestión clínica inteligente", "donde la necesites"];
 export const LEMA_T360 = LEMA_LINEAS.join(" ");
+export const ESTILO_LEMA = { fontSize: 11, color: C.textMuted, lineHeight: 1.3 };
 export function LemaT360() {
   return (<>{LEMA_LINEAS.map(l => <span key={l} style={{ display: "block" }}>{l}</span>)}</>);
 }
@@ -31,7 +32,7 @@ export function MarcaT360({ size = 32, fontSize = 20, subtitulo }) {
         <div style={{ fontSize, fontWeight: 900, color: C.text, letterSpacing: 0.5, lineHeight: 1 }}>
           TRIAGE<span style={{ color: C.accent }}>360</span>
         </div>
-        {subtitulo && <div style={{ fontSize: 11, color: C.textMuted, marginTop: 4, lineHeight: 1.3 }}>{subtitulo}</div>}
+        {subtitulo && <div style={{ ...ESTILO_LEMA, marginTop: 4 }}>{subtitulo}</div>}
       </div>
     </div>
   );
