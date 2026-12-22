@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { C, S } from "../../config/theme";
 import { sb } from "../../config/supabase";
+import { AccesosFichas } from "./AccesosFichas";
 
 /* ── Metadatos por tabla ──────────────────────────────────── */
 const TABLA_META = {
@@ -79,6 +80,7 @@ function formatFecha(ts) {
 
 /* ════════════════════════════════════════════════════════════ */
 export function LogsAuditoria({ usuario }) {
+  const [vista, setVista] = useState("cambios");
   const [logs,         setLogs]         = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [detalle,      setDetalle]      = useState(null);
@@ -108,8 +110,25 @@ export function LogsAuditoria({ usuario }) {
     return acc;
   }, {});
 
+  const pestana = (id, txt) => (
+    <button type="button" onClick={() => setVista(id)} aria-pressed={vista === id}
+      style={{ minHeight: 40, padding: "0 14px", border: "none", borderBottom: `2px solid ${vista === id ? C.accent : "transparent"}`, background: "transparent", color: vista === id ? C.accent : C.textMuted, fontWeight: vista === id ? 700 : 500, fontSize: 14, cursor: "pointer" }}>
+      {txt}
+    </button>
+  );
+
+  if (vista === "accesos") {
+    return (
+      <div>
+        <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 16 }}>{pestana("cambios", "Cambios en datos")}{pestana("accesos", "Accesos a fichas")}</div>
+        <AccesosFichas usuario={usuario} />
+      </div>
+    );
+  }
+
   return (
     <div>
+      <div style={{ display: "flex", gap: 4, borderBottom: `1px solid ${C.border}`, marginBottom: 16 }}>{pestana("cambios", "Cambios en datos")}{pestana("accesos", "Accesos a fichas")}</div>
 
       {/* ── Resumen por tabla ─────────────────────────────── */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 24 }}>
