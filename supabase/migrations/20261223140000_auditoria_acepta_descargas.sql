@@ -2,7 +2,7 @@
 -- logs_auditoria: la columna accion acepta también las entradas de descarga de reportes
 -- (DESCARGA_<tipo>), que escribe fn_registrar_descarga. Las acciones INSERT, UPDATE y DELETE
 -- siguen igual. No cambia datos ni políticas.
--- NO APLICADA: se aplica solo con aprobación.
+-- APLICADA en producción el 2026-12-22 (solo cambia este comentario).
 --
 -- Para volver atrás (las filas DESCARGA_* ya guardadas se conservan; solo se rechazan las nuevas):
 --   begin;

@@ -22,9 +22,9 @@ describe("auditoría: acciones de descarga", () => {
     expect(s).not.toMatch(/delete from|update |insert into|drop table|truncate|policy/i);
   });
 
-  it("documenta cómo volver atrás y queda marcada como no aplicada", () => {
+  it("documenta cómo volver atrás y queda marcada como aplicada", () => {
     expect(sql).toMatch(/Para volver atrás/);
     expect(sql).toMatch(/not valid;/);
-    expect(sql).toMatch(/NO APLICADA/);
+    expect(sql).toMatch(/APLICADA en producción/);
   });
 });
