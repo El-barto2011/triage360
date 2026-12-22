@@ -14,6 +14,7 @@ import { useEvento } from "../common/SelectorEvento";
 import { toast } from "../ui/use-toast";
 import { fetchPaciente, fetchHistorialUnificado, validarRut } from "../../config/pacientes";
 import { HistorialResumen } from "../common/HistorialResumen";
+import { CampoConsentimiento, CONSENTIMIENTO_INICIAL, faltaConsentimiento, guardarConsentimiento, CampoVendajes } from "../common/CamposAtencion";
 import { confirmDialog } from "../ui/confirm";
 import { selectCls, Field } from "../common/FormControls";
 import { fechaLocal, hoyLocal, momentoAtencion, fechaDeAtencion, horaDeAtencion, fechaCortaAtencion } from "../../config/fechas";
@@ -74,7 +75,7 @@ export function VistaAtencionesKinesiologia({ usuario }) {
       evento:    eventos.length > 0 ? eventos[0].nombre_evento : "",
       evento_id: eventos.length > 0 ? eventos[0].id : null,
       motivo_consulta: "", evaluacion_inicial: "", tratamiento_realizado: "",
-      observaciones: "", recomendaciones: "", insumos_usados: [],
+      observaciones: "", recomendaciones: "", insumos_usados: [], consentimiento: { ...CONSENTIMIENTO_INICIAL }, vendajes: [],
     });
     setHistorialPaciente([]);
     setModal("nueva");
@@ -100,6 +101,10 @@ export function VistaAtencionesKinesiologia({ usuario }) {
       toast({ title: "Campos requeridos", description: "Completa nombre del paciente, evento y motivo de consulta.", variant: "warning" });
       return;
     }
+    if (faltaConsentimiento(form)) {
+      toast({ title: "Falta el consentimiento", description: "Marca que el paciente (o su tutor) autoriza la atención. En triaje ROJO puedes completarlo después.", variant: "warning" });
+      return;
+    }
     if (form.paciente_rut && !validarRut(form.paciente_rut)) {
       const seguirRut = await confirmDialog({
         title: "RUT posiblemente inválido",
@@ -122,6 +127,7 @@ export function VistaAtencionesKinesiologia({ usuario }) {
       evaluacion_inicial:  form.evaluacion_inicial  || null,
       tratamiento_realizado: form.tratamiento_realizado || null,
       observaciones:       form.observaciones   || null,
+      ...(form.vendajes?.length ? { vendajes: form.vendajes } : {}),
       recomendaciones:     form.recomendaciones || null,
       insumos_usados:      form.insumos_usados  || [],
       fecha_atencion:      form.fecha_atencion || null,
@@ -132,6 +138,7 @@ export function VistaAtencionesKinesiologia({ usuario }) {
     try {
       const res = await sb("atenciones_kinesiologia", { method: "POST", body: JSON.stringify(datos) }, usuario?.token);
       if (res) {
+        guardarConsentimiento(form, usuario?.token);
         for (const insumo of form.insumos_usados || []) {
           const insumoEnBolso = insumos.find(i => i.nombre === insumo.nombre);
           if (insumoEnBolso) {
@@ -376,6 +383,8 @@ export function VistaAtencionesKinesiologia({ usuario }) {
             </Field>
 
             {/* Historial */}
+            <CampoVendajes value={form.vendajes} onChange={v => setForm(f => ({ ...f, vendajes: v }))} />
+            <CampoConsentimiento value={form.consentimiento} onChange={v => setForm(f => ({ ...f, consentimiento: v }))} />
             <HistorialResumen items={historialPaciente} ficha={pacienteFicha} />
 
             <div className="flex justify-end gap-2 pt-2">

@@ -6,6 +6,7 @@ import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { Field, selectCls } from "./FormControls";
 import { getIndustria } from "../../config/permisos";
+import { normIdent } from "../../config/pacientes";
 
 /* ════════════════════════════════════════════════════════════
    Campos compartidos por los formularios de atención médica y
@@ -518,4 +519,78 @@ export function CantidadInput({ value, onChange, className = "w-20", placeholder
       onBlur={() => onChange(String(Math.max(1, parseInt(value, 10) || 1)))}
     />
   );
+}
+
+
+/* ── Vendajes (tape, coban…) ───────────────────────────────────
+   Casi nunca se usa un rollo entero en un paciente: en la atención
+   solo se marca el tipo de vendaje, sin cantidad. El gasto se cuenta
+   por rollo al cerrar el evento (pestaña Reportes → Rollos usados). */
+export const TIPOS_VENDAJE = ["Tape rígido", "Kinesiotape", "Coban", "Venda elástica"];
+
+export function CampoVendajes({ value = [], onChange }) {
+  const sel = Array.isArray(value) ? value : [];
+  const alternar = (t) => onChange(sel.includes(t) ? sel.filter(x => x !== t) : [...sel, t]);
+  return (
+    <Field label="Vendaje usado (sin cantidad)">
+      <div className="flex flex-wrap gap-1.5">
+        {TIPOS_VENDAJE.map(t => {
+          const activo = sel.includes(t);
+          return (
+            <button key={t} type="button" aria-pressed={activo} onClick={() => alternar(t)}
+              style={{ minHeight: 36, padding: "4px 10px", borderRadius: 4, fontSize: 13, border: `1px solid ${activo ? C.accent : C.border}`, background: activo ? C.accentDim : "transparent", color: activo ? C.accent : C.textMuted, fontWeight: activo ? 600 : 400 }}>
+              {t}
+            </button>
+          );
+        })}
+      </div>
+    </Field>
+  );
+}
+
+/* ── Consentimiento del paciente (Ley 21.719) ─────────────────
+   Obligatorio antes de guardar, salvo triaje ROJO: ahí se guarda
+   como "pendiente" para completarlo después. */
+export const CONSENTIMIENTO_INICIAL = { otorgado: false, quien: "paciente", tutor: "" };
+export const faltaConsentimiento = (form) =>
+  !form?.consentimiento?.otorgado && form?.codigo_triaje !== "ROJO";
+
+export function CampoConsentimiento({ value, onChange }) {
+  const c = value || CONSENTIMIENTO_INICIAL;
+  return (
+    <div style={{ border: `1px solid ${C.border}`, borderRadius: 4, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, color: C.text, cursor: "pointer" }}>
+        <input type="checkbox" checked={!!c.otorgado} onChange={e => onChange({ ...c, otorgado: e.target.checked })} style={{ width: 20, height: 20, marginTop: 1 }} />
+        <span>El paciente {c.quien === "tutor" ? "(a través de su tutor) " : ""}autoriza la atención y el registro de sus datos de salud.</span>
+      </label>
+      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13, color: C.textMuted }}>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <input type="checkbox" checked={c.quien === "tutor"} onChange={e => onChange({ ...c, quien: e.target.checked ? "tutor" : "paciente" })} />
+          Lo autoriza un tutor
+        </label>
+        {c.quien === "tutor" && (
+          <Input value={c.tutor || ""} onChange={e => onChange({ ...c, tutor: e.target.value })} placeholder="Nombre del tutor" style={{ maxWidth: 240 }} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Registra el consentimiento después de guardar la atención. Si falla no bloquea la atención. */
+export async function guardarConsentimiento(form, token) {
+  const c = form?.consentimiento || CONSENTIMIENTO_INICIAL;
+  const ident = normIdent(form?.tipo_identificacion === "pasaporte" ? form?.paciente_pasaporte : form?.paciente_rut);
+  try {
+    await sb("consentimientos", {
+      method: "POST",
+      _sinAviso: true,
+      body: JSON.stringify({
+        identificacion: ident || null,
+        evento_id: form?.evento_id || null,
+        otorgado: !!c.otorgado,
+        quien_firma: c.otorgado ? (c.quien === "tutor" ? "tutor" : "paciente") : "pendiente",
+        nombre_tutor: c.quien === "tutor" ? (c.tutor || "").trim() || null : null,
+      }),
+    }, token);
+  } catch (_) { /* sin bloquear */ }
 }

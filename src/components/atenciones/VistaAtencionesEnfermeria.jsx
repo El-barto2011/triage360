@@ -21,6 +21,7 @@ import {
   EstadoPaciente, IdentificacionPaciente, useInsumosEvento, InsumoCombobox, CantidadInput, 
   MotivosRapidos, CamposExtra, CampoAlergias, SignosVitales, CamposDerivacion, PlantillasAtencion,
   aplicarPlantilla, faltanSignosVitales, limpiarExtra, limpiarDerivacion, resumenDerivacion, horaAhora, SIN_ALERGIAS,
+  CampoConsentimiento, CONSENTIMIENTO_INICIAL, faltaConsentimiento, guardarConsentimiento, CampoVendajes,
 } from "../common/CamposAtencion";
 import { IngresoRapido, BotonIngresoRapido } from "./IngresoRapido";
 import { fechaLocal, hoyLocal, momentoAtencion, fechaDeAtencion, horaDeAtencion, fechaCortaAtencion } from "../../config/fechas";
@@ -95,7 +96,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
       evento: eventoPresel?.nombre_evento || "",
       evento_id: eventoPresel?.id || null,
       estado_atencion: "alta",
-      alergias: "", datos_extra: {}, derivacion: null,
+      alergias: "", datos_extra: {}, derivacion: null, consentimiento: { ...CONSENTIMIENTO_INICIAL }, vendajes: [],
       motivo_consulta: "", diagnostico: "", tratamiento: "", observaciones: "",
       insumos_medico: [],
     });
@@ -122,6 +123,10 @@ export function VistaAtencionesEnfermeria({ usuario }) {
   const guardarAtencion = async () => {
     if (!form.paciente_nombre || !form.evento || !form.motivo_consulta) {
       toast({ title: "Campos requeridos", description: "Completa nombre del paciente, evento y motivo de consulta.", variant: "warning" });
+      return;
+    }
+    if (faltaConsentimiento(form)) {
+      toast({ title: "Falta el consentimiento", description: "Marca que el paciente (o su tutor) autoriza la atención. En triaje ROJO puedes completarlo después.", variant: "warning" });
       return;
     }
     const esPasaporte = form.tipo_identificacion === "pasaporte";
@@ -182,6 +187,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
       diagnostico:             form.diagnostico   || null,
       tratamiento:             form.tratamiento   || null,
       observaciones:           form.observaciones || null,
+      ...(form.vendajes?.length ? { vendajes: form.vendajes } : {}),
       medicamentos_prescritos: [],
       insumos_medico: (form.insumos_medico || []).map(x => ({ ...x, cantidad: Math.max(1, parseInt(x.cantidad, 10) || 1) })),
       requiere_administracion: false,
@@ -195,6 +201,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
     try {
       const res = await sb("atenciones_medicas", { method: "POST", body: JSON.stringify(datos) }, usuario?.token);
       if (res) {
+        guardarConsentimiento(form, usuario?.token);
         setAtenciones(prev => [res[0], ...prev]);
         // ── Descuento de stock transaccional (RPC): prioriza contenedores del evento ──
         const items = (form.insumos_medico || [])
@@ -483,6 +490,8 @@ export function VistaAtencionesEnfermeria({ usuario }) {
               <CamposDerivacion value={form.derivacion} onChange={d => setForm(f => ({ ...f, derivacion: d }))} />
             )}
 
+            <CampoVendajes value={form.vendajes} onChange={v => setForm(f => ({ ...f, vendajes: v }))} />
+            <CampoConsentimiento value={form.consentimiento} onChange={v => setForm(f => ({ ...f, consentimiento: v }))} />
             <HistorialResumen items={historialPaciente} ficha={pacienteFicha} />
 
             <div className="flex justify-end gap-2 pt-2">

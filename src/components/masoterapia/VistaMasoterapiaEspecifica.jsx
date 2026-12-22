@@ -15,6 +15,7 @@ import { useEvento } from "../common/SelectorEvento";
 import { toast } from "../ui/use-toast";
 import { fetchPaciente, fetchHistorialUnificado, validarRut } from "../../config/pacientes";
 import { HistorialResumen } from "../common/HistorialResumen";
+import { CampoConsentimiento, CONSENTIMIENTO_INICIAL, faltaConsentimiento, guardarConsentimiento } from "../common/CamposAtencion";
 import { confirmDialog } from "../ui/confirm";
 import { selectCls, Field } from "../common/FormControls";
 import { fechaLocal, hoyLocal } from "../../config/fechas";
@@ -66,7 +67,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
       evento_id: eventos.length > 0 ? eventos[0].id : null,
       motivo_atencion: "", tipo_molestia: "", zona_afectada: "", tipo_masaje: "Relajante",
       zonas_trabajadas: [], dolor_inicial: 5, dolor_posterior: 5,
-      duracion_minutos: 30, observaciones: "",
+      duracion_minutos: 30, observaciones: "", consentimiento: { ...CONSENTIMIENTO_INICIAL }, vendajes: [],
     });
     setHistorialPaciente([]);
     setModal("nueva");
@@ -97,6 +98,10 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
   const guardarFicha = async () => {
     if (!form.paciente_nombre || !form.evento) {
       toast({ title: "Campos requeridos", description: "Completa el nombre del paciente y el evento.", variant: "warning" });
+      return;
+    }
+    if (faltaConsentimiento(form)) {
+      toast({ title: "Falta el consentimiento", description: "Marca que el paciente (o su tutor) autoriza la atención. En triaje ROJO puedes completarlo después.", variant: "warning" });
       return;
     }
     if (form.paciente_rut && !validarRut(form.paciente_rut)) {
@@ -152,6 +157,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
     try {
       const res = await sb("fichas_masoterapia", { method: "POST", body: JSON.stringify(datos) }, usuario?.token);
       if (res) {
+        guardarConsentimiento(form, usuario?.token);
         setFichas(prev => [res[0], ...prev]);
         setModal(null);
         toast({ title: "Ficha registrada", description: `${form.paciente_nombre} — ${form.zonas_trabajadas?.length} zona(s) trabajada(s)`, variant: "success" });
@@ -312,6 +318,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
             </Field>
 
             {/* Historial */}
+            <CampoConsentimiento value={form.consentimiento} onChange={v => setForm(f => ({ ...f, consentimiento: v }))} />
             <HistorialResumen items={historialPaciente} ficha={pacienteFicha} />
 
             <div className="grid grid-cols-4 gap-3">

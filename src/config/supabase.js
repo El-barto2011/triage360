@@ -186,7 +186,7 @@ export const sb = async (endpoint, options = {}, token = null, _retry = true) =>
       const metodo = options.method || "GET";
       console.error(`Supabase ${metodo} error ${res.status}:`, e);
       // No molestar con toasts en lecturas de fondo silenciosas (polling/realtime)
-      if (!(metodo === "GET" && options._silent) && typeof window !== "undefined" && window.__toastError) {
+      if (!(metodo === "GET" && options._silent) && !options._sinAviso && typeof window !== "undefined" && window.__toastError) {
         window.__toastError(mensajeError(res.status, e, metodo));
       }
       return null;
