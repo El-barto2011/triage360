@@ -22,6 +22,7 @@ import { VistaAtencionesKinesiologia } from "./components/kinesiologia/VistaAten
 import ColaTriaje from "./components/atenciones/ColaTriaje";
 import { VistaMasoterapiaUnificada } from "./components/masoterapia/VistaMasoterapiaUnificada";
 import { VistaReportes } from "./components/reportes/VistaReportes";
+import { CierreEvento } from "./components/reportes/CierreEvento";
 import { VistaGestionCostos } from "./components/reportes/VistaGestionCostos";
 import { VistaRentabilidad } from "./components/reportes/VistaRentabilidad";
 import { GestionPreciosMedicamentos } from "./components/reportes/GestionPreciosMedicamentos";
@@ -45,6 +46,7 @@ const PERMISOS_TAB = {
   // Solo admin
   usuarios:          (_u, admin) => admin,
   reportes:          (_u, admin) => admin,
+  cierreEvento:      (_u, admin) => admin,
   costos:            (_u, admin) => admin,
   rentabilidad:      (_u, admin) => admin,
   preciosMeds:       (_u, admin) => admin,
@@ -214,6 +216,7 @@ export default function App() {
       carros:            { id: "carros",             label: "Carros",       icon: "carro", badge: alertCarros },
       bolsos:            { id: "bolsos",             label: "Medicamentos", icon: "bolso", badge: alertBolso },
       reportes:          { id: "reportes",           label: "Reportes",     icon: "report" },
+      cierreEvento:      { id: "cierreEvento",       label: "Cierre",       icon: "report" },
       costos:            { id: "costos",             label: "Valorización", icon: "report" },
       rentabilidad:      { id: "rentabilidad",       label: "Rentabilidad", icon: "report" },
       historialPaciente: { id: "historialPaciente",  label: "Historial",    icon: "med" },
@@ -229,7 +232,7 @@ export default function App() {
     if (esAdmin) return {
       primary: [T.dashboard, T.atenciones, T.carros, T.reportes],
       more: [
-        T.costos, T.rentabilidad, T.eventos, T.historialPaciente, T.historialMeds, T.logsAuditoria, T.usuarios,
+        T.cierreEvento, T.costos, T.rentabilidad, T.eventos, T.historialPaciente, T.historialMeds, T.logsAuditoria, T.usuarios,
         T.configuracion, T.preciosMeds, T.preciosKine, T.insumosGrales,
         T.bolsos, T.bolsoKine, T.atencionMedica, T.atencionKine,
         T.masoterapia, T.adminMedicamentos, T.colaTriaje,
@@ -279,6 +282,7 @@ export default function App() {
     ]},
     { id: "g-finanzas", label: "Finanzas", items: [
       esAdmin && { id: "reportes", label: "Reportes", icon: "report" },
+      esAdmin && { id: "cierreEvento", label: "Cierre de evento", icon: "report" },
       esAdmin && { id: "rentabilidad", label: "Rentabilidad", icon: "report" },
       esAdmin && { id: "costos", label: "Valorización", icon: "report" },
       esAdmin && { id: "preciosMeds", label: "Precios Medicamentos", icon: "bolso" },
@@ -473,6 +477,15 @@ export default function App() {
               <div style={S.subtitle}>Análisis completo por evento</div>
             </div>
             <VistaReportes usuario={usuario} esAdmin={esAdmin} />
+          </div>
+        )}
+        {tab === "cierreEvento" && tienePermiso("cierreEvento", usuario, esAdmin) && (
+          <div>
+            <div style={{ marginBottom: 24 }}>
+              <div style={S.title}>Cierre de evento</div>
+              <div style={S.subtitle}>Reporte para la clínica: atenciones, insumos y rollos, sin datos de pacientes</div>
+            </div>
+            <CierreEvento usuario={usuario} />
           </div>
         )}
         {tab === "costos" && tienePermiso("costos", usuario, esAdmin) && (
