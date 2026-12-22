@@ -360,7 +360,7 @@ export default function App() {
                   {usuario.profesion}
                 </span>
               )}
-              <button style={{ ...S.btn("ghost"), fontSize: 11, padding: "6px 12px" }} onClick={handleLogout}>Salir</button>
+              <button style={{ ...S.btn("ghost"), fontSize: 13, padding: "10px 14px", minHeight: 40 }} onClick={handleLogout}>Salir</button>
             </div>
           </div>
           <SelectorEvento />
