@@ -114,3 +114,39 @@ export function chequearAlergias(alergiasTexto, medicamentos) {
   }
   return conflictos;
 }
+
+/* ── Historial unificado (todas las áreas y todos los eventos) ──
+   Usa rpc/fn_historial_paciente (SECURITY DEFINER), porque el RLS
+   de cada tabla solo deja ver las atenciones del evento al que el
+   profesional está asignado: con una consulta directa el paciente
+   que vuelve en otro evento aparecía "sin historial".
+   Devuelve una lista ordenada de la más nueva a la más antigua, con
+   `area` y `medicamentos` (administrados) ya resueltos. */
+const _momento = (a) => {
+  const f = a?.fecha_atencion || (a?.created_at || "").slice(0, 10);
+  const h = a?.hora_atencion || a?.hora_inicio || (a?.created_at || "").slice(11, 16) || "00:00";
+  const t = Date.parse(`${f}T${h}`);
+  return Number.isNaN(t) ? Date.parse(a?.created_at || 0) || 0 : t;
+};
+
+export function unificarHistorial(res) {
+  if (!res || typeof res !== "object") return [];
+  const admin = {};
+  (res.administracion || []).forEach(a => { (admin[a.atencion_id] = admin[a.atencion_id] || []).push(a); });
+  const lista = [
+    ...(res.medicas || []).map(a => ({ ...a, area: "Médica", profesional: a.medico_nombre || a.enfermero_nombre || "", motivo: a.motivo_consulta, detalle: a.diagnostico || a.tratamiento || "", medicamentos: admin[a.id] || [] })),
+    ...(res.kine || []).map(a => ({ ...a, area: "Kinesiología", profesional: a.kinesiologo_nombre || "", motivo: a.motivo_consulta, detalle: a.tratamiento_realizado || a.evaluacion_inicial || "", medicamentos: [] })),
+    ...(res.maso || []).map(a => ({ ...a, area: "Masoterapia", profesional: a.masoterapeuta_nombre || "", motivo: a.motivo_atencion, detalle: a.zonas_trabajadas || a.tipo_masaje || "", medicamentos: [] })),
+  ];
+  return lista.sort((a, b) => _momento(b) - _momento(a));
+}
+
+export async function fetchHistorialUnificado(sb, ident, token) {
+  if (!normIdent(ident)) return [];
+  const res = await sb("rpc/fn_historial_paciente", {
+    method: "POST",
+    body: JSON.stringify({ p_ident: cleanIdent(ident) }),
+    _silent: true,
+  }, token);
+  return unificarHistorial(res);
+}

@@ -13,7 +13,8 @@ import { cn } from "../../lib/utils";
 import { Waves, Plus, TrendingDown, CheckCircle2 } from "lucide-react";
 import { useEvento } from "../common/SelectorEvento";
 import { toast } from "../ui/use-toast";
-import { fetchPaciente, identFilter, validarRut } from "../../config/pacientes";
+import { fetchPaciente, fetchHistorialUnificado, validarRut } from "../../config/pacientes";
+import { HistorialResumen } from "../common/HistorialResumen";
 import { confirmDialog } from "../ui/confirm";
 import { selectCls, Field } from "../common/FormControls";
 import { fechaLocal, hoyLocal } from "../../config/fechas";
@@ -76,8 +77,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
     const p = await fetchPaciente(sb, rut, usuario?.token);
     setPacienteFicha(p);
     if (p) setForm(f => ({ ...f, paciente_nombre: p.nombre || f.paciente_nombre, paciente_edad: p.edad ?? f.paciente_edad }));
-    const campo = form.tipo_identificacion === "pasaporte" ? "paciente_pasaporte" : "paciente_rut";
-    const found = await sb(`fichas_masoterapia?${identFilter(campo, rut)}&deleted_at=is.null&order=created_at.desc&limit=10`, {}, usuario?.token);
+    const found = await fetchHistorialUnificado(sb, rut, usuario?.token);
     if (found?.length > 0) {
       if (!p) { const u = found[0]; setForm(f => ({ ...f, paciente_nombre: u.paciente_nombre, paciente_edad: u.paciente_edad })); }
       setHistorialPaciente(found);
@@ -312,22 +312,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
             </Field>
 
             {/* Historial */}
-            {historialPaciente.length > 0 && (
-              <div className="rounded-lg border p-3 space-y-2" style={{ background: C.surface2, borderColor: C.border }}>
-                <p className="text-xs font-semibold" style={{ color: C.blue }}>
-                  ✓ {historialPaciente.length} atención{historialPaciente.length !== 1 ? "es" : ""} previa{historialPaciente.length !== 1 ? "s" : ""}
-                </p>
-                <div className="max-h-36 overflow-y-auto space-y-1.5 text-xs" style={{ color: C.textMuted }}>
-                  {historialPaciente.slice(0, 5).map((h, i) => (
-                    <div key={i} className="py-1 border-b last:border-0" style={{ borderColor: C.border }}>
-                      <p className="font-semibold">{new Date(h.created_at).toLocaleDateString("es-CL")} - {h.evento}</p>
-                      <p>Zonas: {h.zonas_trabajadas?.join(", ") || "N/A"} · Dolor: {h.dolor_inicial}→{h.dolor_posterior}</p>
-                      <p className="text-xs" style={{ color: C.textMuted }}>Por: {h.masoterapeuta_nombre?.split("@")[0]}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            <HistorialResumen items={historialPaciente} ficha={pacienteFicha} />
 
             <div className="grid grid-cols-4 gap-3">
               <div className="col-span-2">

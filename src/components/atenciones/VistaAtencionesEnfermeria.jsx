@@ -13,7 +13,8 @@ import { cn } from "../../lib/utils";
 import { Stethoscope, Plus, X, ClipboardList } from "lucide-react";
 import { toast } from "../ui/use-toast";
 import { useEvento } from "../common/SelectorEvento";
-import { fetchPaciente, identFilter, validarRut } from "../../config/pacientes";
+import { fetchPaciente, fetchHistorialUnificado, validarRut } from "../../config/pacientes";
+import { HistorialResumen } from "../common/HistorialResumen";
 import { confirmDialog } from "../ui/confirm";
 import { selectCls, Field } from "../common/FormControls";
 import {
@@ -78,8 +79,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
     const p = await fetchPaciente(sb, rut, usuario?.token);
     setPacienteFicha(p);
     if (p) setForm(f => ({ ...f, paciente_nombre: p.nombre || f.paciente_nombre, paciente_edad: p.edad ?? f.paciente_edad }));
-    const campo = tipo === "pasaporte" ? "paciente_pasaporte" : "paciente_rut";
-    const found = await sb(`atenciones_medicas?${identFilter(campo, rut)}&deleted_at=is.null&order=created_at.desc&limit=10`, {}, usuario?.token);
+    const found = await fetchHistorialUnificado(sb, rut, usuario?.token);
     setHistorialPaciente(found?.length > 0 ? found : []);
     if (found?.length > 0 && !p) setForm(f => ({ ...f, paciente_nombre: found[0].paciente_nombre, paciente_edad: found[0].paciente_edad }));
   };
@@ -483,21 +483,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
               <CamposDerivacion value={form.derivacion} onChange={d => setForm(f => ({ ...f, derivacion: d }))} />
             )}
 
-            {historialPaciente.length > 0 && (
-              <div className="rounded-lg border p-4 space-y-2" style={{ background: C.surface2, borderColor: C.border }}>
-                <p className="text-sm font-semibold flex items-center gap-2" style={{ color: C.blue }}>
-                  <ClipboardList size={14} /> Historial del Paciente ({historialPaciente.length} atenciones previas)
-                </p>
-                <div className="max-h-40 overflow-y-auto space-y-2">
-                  {historialPaciente.map((at, idx) => (
-                    <div key={idx} className="rounded p-2 text-xs" style={{ background: C.surface }}>
-                      <p className="font-semibold">{fechaCortaAtencion(at)} · {at.evento}</p>
-                      {at.diagnostico && <p><strong>Dx:</strong> {at.diagnostico}</p>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            <HistorialResumen items={historialPaciente} ficha={pacienteFicha} />
 
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="ghost" onClick={() => setModal(null)} disabled={guardando}>Cancelar</Button>
