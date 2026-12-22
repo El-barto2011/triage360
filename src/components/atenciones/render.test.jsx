@@ -3,6 +3,7 @@
 import React from "react";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import ColaTriaje from "./ColaTriaje";
+import { IngresoRapido } from "./IngresoRapido";
 import { VistaAtencionesEnfermeria } from "./VistaAtencionesEnfermeria";
 import { VistaAtencionesMedicas } from "./VistaAtencionesMedicas";
 
@@ -148,6 +149,34 @@ describe("Cola de Triaje", () => {
       const post = mockSb.mock.calls.find(c => c[1]?.method === "POST");
       expect(JSON.parse(post[1].body)).toMatchObject({ paciente_nombre: "Competidor N° 88", codigo_triaje: "ROJO", es_emergencia: true });
     });
+  });
+});
+
+describe("Ingreso rápido", () => {
+  const usuarioIR = { id: "u-1", nombre: "Dra. Prueba", profesion: "Médico", token: "t" };
+  test("sin ningún evento abierto avisa en la ventana y no deja guardar", () => {
+    render(<IngresoRapido abierto onCerrar={() => {}} usuario={usuarioIR} eventos={[]} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("No hay ningún evento abierto");
+    expect(screen.getByRole("button", { name: "Guardar e ingresar otro" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Dejar en espera" })).toBeDisabled();
+  });
+  test("si falta un dato lo dice junto a los botones", async () => {
+    render(<IngresoRapido abierto onCerrar={() => {}} usuario={usuarioIR} eventos={[mockEvento]} eventoActual={7} />);
+    fireEvent.change(screen.getByPlaceholderText("Nombre del paciente"), { target: { value: "Corredor Tres" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar e ingresar otro" }));
+    expect(await screen.findByText(/Falta: Elige el color de triaje/)).toBeInTheDocument();
+    expect(mockSb.mock.calls.find(c => c[1]?.method === "POST")).toBeUndefined();
+  });
+  test("Guardar e ingresar otro guarda y deja la ventana lista para el siguiente", async () => {
+    const onCerrar = jest.fn();
+    render(<IngresoRapido abierto onCerrar={onCerrar} usuario={usuarioIR} eventos={[mockEvento]} eventoActual={7} />);
+    fireEvent.change(screen.getByPlaceholderText("Nombre del paciente"), { target: { value: "Corredor Cuatro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Triaje VERDE" }));
+    fireEvent.click(screen.getByRole("button", { name: "Esguince" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar e ingresar otro" }));
+    await waitFor(() => expect(mockSb.mock.calls.find(c => c[1]?.method === "POST")).toBeTruthy());
+    await waitFor(() => expect(screen.getByPlaceholderText("Nombre del paciente")).toHaveValue(""));
+    expect(onCerrar).not.toHaveBeenCalled();
   });
 });
 

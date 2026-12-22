@@ -37,20 +37,26 @@ export function IngresoRapido({ abierto, onCerrar, usuario, eventos = [], evento
   };
   const [f, setF] = useState(vacio);
   const [guardando, setGuardando] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const sinEventos = eventos.length === 0;
 
   // Cada vez que se abre parte limpio, con el evento del turno ya elegido
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (abierto) setF(vacio()); }, [abierto]);
+  useEffect(() => { if (abierto) { setF(vacio()); setAviso(""); } }, [abierto]);
 
   const evento = eventos.find(e => String(e.id) === String(f.evento_id));
-  const falta = !evento ? "Elige el evento"
+  const falta = sinEventos ? "No hay ningún evento abierto"
+    : !evento ? "Elige el evento"
     : !(f.nombre.trim() || f.dorsal.trim()) ? (usaDorsal ? "Escribe el nombre o el n° de competidor" : "Escribe el nombre")
     : !f.codigo ? "Elige el color de triaje"
     : !f.motivo.trim() ? "Indica el motivo"
     : null;
 
   const guardar = async (otro) => {
-    if (falta) { toast({ title: "Falta un dato", description: falta, variant: "warning" }); return; }
+    // El aviso queda escrito en la ventana, junto a los botones: en el celular el
+    // toast solo aparecía abajo y se perdía, y parecía que el botón no hacía nada.
+    if (falta) { setAviso(falta); toast({ title: "Falta un dato", description: falta, variant: "warning" }); return; }
+    setAviso("");
     const prof = usuario?.profesion;
     const nombreProf = usuario?.nombre || usuario?.email;
     const triaje = TRIAJE_OPCIONES.find(t => t.codigo === f.codigo);
@@ -101,6 +107,12 @@ export function IngresoRapido({ abierto, onCerrar, usuario, eventos = [], evento
           <DialogTitle className="flex items-center gap-2"><Zap size={16} style={{ color: "#f59e0b" }} /> Ingreso rápido</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
+          {sinEventos && (
+            <div role="alert" className="rounded-md p-3 text-sm" style={{ border: "1px solid #f59e0b", background: "#f59e0b18", color: C.text }}>
+              <strong>No hay ningún evento abierto.</strong> Para registrar pacientes, primero abre o crea el evento en Gestión de eventos.
+              Las atenciones siempre quedan guardadas dentro de un evento.
+            </div>
+          )}
           {eventos.length !== 1 && (
             <Field label="Evento" required>
               <select className={selectCls} value={f.evento_id} onChange={e => setF(x => ({ ...x, evento_id: e.target.value }))}>
@@ -110,8 +122,8 @@ export function IngresoRapido({ abierto, onCerrar, usuario, eventos = [], evento
             </Field>
           )}
 
-          <div className={`grid gap-4 ${usaDorsal ? "grid-cols-3" : "grid-cols-1"}`}>
-            <div className={usaDorsal ? "col-span-2" : ""}>
+          <div className={`grid gap-4 grid-cols-1 ${usaDorsal ? "sm:grid-cols-3" : ""}`}>
+            <div className={usaDorsal ? "sm:col-span-2" : ""}>
               <Field label="Nombre" required={!usaDorsal}>
                 <Input autoFocus value={f.nombre} onChange={e => setF(x => ({ ...x, nombre: e.target.value }))} placeholder="Nombre del paciente" />
               </Field>
@@ -148,10 +160,13 @@ export function IngresoRapido({ abierto, onCerrar, usuario, eventos = [], evento
 
           <CampoAlergias value={f.alergias} onChange={v => setF(x => ({ ...x, alergias: v }))} />
 
+          {aviso && !sinEventos && (
+            <p role="alert" className="text-sm font-semibold text-right" style={{ color: "#b45309" }}>Falta: {aviso}</p>
+          )}
           <div className="flex flex-wrap justify-end gap-2 pt-1">
             <Button variant="outline" onClick={onCerrar}>Cancelar</Button>
-            <Button variant="outline" disabled={guardando} onClick={() => guardar(true)}>Guardar e ingresar otro</Button>
-            <Button variant="teal" disabled={guardando} onClick={() => guardar(false)}>{guardando ? "Guardando..." : "Dejar en espera"}</Button>
+            <Button variant="outline" disabled={guardando || sinEventos} onClick={() => guardar(true)}>Guardar e ingresar otro</Button>
+            <Button variant="teal" disabled={guardando || sinEventos} onClick={() => guardar(false)}>{guardando ? "Guardando..." : "Dejar en espera"}</Button>
           </div>
         </div>
       </DialogContent>
