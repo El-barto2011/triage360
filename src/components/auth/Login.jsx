@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { C, S } from "../../config/theme";
-import { FRANJA_TRIAJE, LEMA_T360 } from "../common/LogoT360";
+import { FRANJA_TRIAJE, LemaT360 } from "../common/LogoT360";
 import { SUPABASE_URL, SUPABASE_KEY, saveSession, clearSession } from "../../config/supabase";
 import { solicitarRecuperacion } from "../../config/password";
 
@@ -113,9 +113,9 @@ export function Login({ onLogin, aviso = "" }) {
               </text>
             </g>
           </svg>
-          {/* Frase en HTML (no dentro del SVG) para que nunca se corte: en pantallas angostas pasa a dos líneas */}
+          {/* Frase en HTML (no dentro del SVG) para que nunca se corte, siempre en dos líneas */}
           <p className="t360-tag" style={{ margin: "0 auto", maxWidth: 300, color: C.textMuted, fontSize: 12, fontWeight: 600, letterSpacing: 0.3, lineHeight: 1.4, textAlign: "center" }}>
-            {LEMA_T360}
+            <LemaT360 />
           </p>
           </div>
         </div>

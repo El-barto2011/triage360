@@ -22,11 +22,14 @@ describe("Login → ¿Olvidaste tu contraseña?", () => {
     expect(global.fetch.mock.calls[0][0]).toContain("/auth/v1/recover");
   });
 
-  it("muestra la frase completa del logo como texto (no recortada dentro del dibujo)", () => {
-    render(<Login onLogin={() => {}} />);
-    const frase = screen.getByText("Gestión clínica inteligente, donde la necesites");
-    expect(frase.tagName).toBe("P");
-    expect(screen.queryByText("GESTIÓN CLÍNICA INTELIGENTE")).toBeNull();
+  it("muestra la frase del logo en dos líneas, como texto (no recortada dentro del dibujo)", () => {
+    const { container } = render(<Login onLogin={() => {}} />);
+    const l1 = screen.getByText("Gestión clínica inteligente");
+    const l2 = screen.getByText("donde la necesites");
+    expect(l1.style.display).toBe("block");
+    expect(l2.style.display).toBe("block");
+    expect(l1.parentElement.tagName).toBe("P");
+    expect(container.textContent).not.toMatch("GESTIÓN CLÍNICA INTELIGENTE");
   });
 
   it("muestra el aviso tras cambiar la contraseña", () => {

@@ -4,7 +4,12 @@ import { C } from "../../config/theme";
 export const COLORES_TRIAJE = { verde: "#22C55E", amarillo: "#FBBF24", rojo: "#EF4444", cruz: "#0E7C6E" };
 
 /** Archivo del isotipo, copiado tal cual desde la página web (img/isotipo-triage360.svg). */
-export const LEMA_T360 = "Gestión clínica inteligente, donde la necesites";
+/* Frase de la marca, siempre en dos líneas: "Gestión clínica inteligente" / "donde la necesites" */
+export const LEMA_LINEAS = ["Gestión clínica inteligente", "donde la necesites"];
+export const LEMA_T360 = LEMA_LINEAS.join(" ");
+export function LemaT360() {
+  return (<>{LEMA_LINEAS.map(l => <span key={l} style={{ display: "block" }}>{l}</span>)}</>);
+}
 export const ISOTIPO_URL = "/img/isotipo-triage360.svg";
 
 /** Franja fina verde → amarillo → rojo, para dar color a encabezados sin recargar. */
