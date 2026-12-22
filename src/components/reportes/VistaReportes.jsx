@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { C } from "../../config/theme";
-import { sb, sbAll, getToken } from "../../config/supabase";
+import { sb, sbAll } from "../../config/supabase";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel,
   getFilteredRowModel, getPaginationRowModel, flexRender,
@@ -650,22 +650,15 @@ export function VistaReportes({ usuario, esAdmin }) {
       body: JSON.stringify({ estado: "cerrado", fecha_cierre: new Date().toISOString(), cerrado_por: usuario.id }),
     }, usuario?.token);
     if (res) {
+      // Que salga solo el reporte de cierre en PDF por correo (mismo PDF de "Cierre de evento")
       try {
-        const stats = {
-          total_atenciones: (datosReporte?.totalMedicas || 0) + (datosReporte?.totalKine || 0) + (datosReporte?.totalMasajes || 0) + (datosReporte?.totalFichasMasoterapia || 0),
-          total_profesionales: new Set([...(datosReporte?.atencionesMedicas || []).map(a => a.medico), ...(datosReporte?.atencionesKine || []).map(a => a.kinesiologo)]).size,
-          por_profesional: [],
-        };
-        const r = await fetch("/api/send-email", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${getToken()}` },
-          body: JSON.stringify({ tipo: "reporte_evento", data: { evento_id: eventoObj.id, evento_nombre: eventoObj.nombre_evento || eventoSeleccionado, fecha_cierre: new Date().toISOString(), stats } }),
-        });
-        if (r.ok) toast({ title: "Evento cerrado ✓", description: "El resumen fue enviado por correo. El detalle clínico se descarga con \"Detalle clínico (CSV)\"." });
-        else toast({ title: "Evento cerrado ✓", description: "No se pudo enviar el correo de resumen. Avisa al administrador del sistema.", variant: "destructive" });
+        const r = await fetch("/api/reportes-cierre", { method: "POST" });
+        const j = r.ok ? await r.json().catch(() => ({})) : {};
+        if (r.ok && j.enviados > 0) toast({ title: "Evento cerrado ✓", description: "El reporte de cierre en PDF se envió por correo. El detalle clínico se descarga con \"Detalle clínico (CSV)\"." });
+        else toast({ title: "Evento cerrado ✓", description: "No se pudo enviar el reporte por correo ahora. Se reintenta solo; también puedes descargarlo en Cierre de evento.", variant: "destructive" });
       } catch (err) {
-        console.error("Error al enviar email:", err);
-        toast({ title: "Evento cerrado ✓", description: "No se pudo enviar el correo de resumen (sin conexión).", variant: "destructive" });
+        console.error("Error al enviar reporte de cierre:", err);
+        toast({ title: "Evento cerrado ✓", description: "Sin conexión: el reporte por correo se enviará cuando se reintente. También puedes descargarlo en Cierre de evento.", variant: "destructive" });
       }
       cargarDatos();
     }

@@ -5,6 +5,7 @@ import autoTable from "jspdf-autotable";
 import { C } from "../../config/theme";
 import { sb, sbAll } from "../../config/supabase";
 import { resumenCierre, TIPOS_ROLLO } from "../../config/cierreEvento";
+import { tablasCierre, construirPdfCierre } from "../../config/pdfCierre";
 import { hoyLocal } from "../../config/fechas";
 import { toast } from "../ui/use-toast";
 
@@ -73,36 +74,17 @@ export function CierreEvento({ usuario }) {
   };
 
   const nombreArchivo = () => `cierre_${(evento?.nombre_evento || "evento").replace(/[^\w]+/g, "_")}_${hoyLocal()}`;
-  const tablas = (r) => [
-    ["Atenciones por área", ["Área", "Cantidad"], r.porArea],
-    ["Atenciones por día", ["Día", "Atenciones"], r.porDia],
-    ["Atenciones por profesional", ["Profesional", "Atenciones"], r.porProfesional],
-    ["Triaje (médica y enfermería)", ["Color", "Atenciones"], r.porTriaje],
-    ["Vendajes por tipo", ["Tipo", "Atenciones con ese vendaje"], r.vendajes],
-    ["Rollos usados", ["Insumo", "Abiertos", "Terminados"], r.rollos.map(([k, v]) => [k, v.abiertos, v.terminados])],
-    ["Insumos por unidad", ["Insumo", "Cantidad"], r.insumos],
-  ];
-
   const exportarExcel = () => {
     const wb = XLSX.utils.book_new();
     const cab = [["Evento", evento?.nombre_evento || ""], ["Total de atenciones", resumen.total], ["Derivaciones", resumen.derivados], ["Masajes en masoterapia masiva", resumen.masajesMasivos]];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cab), "Resumen");
-    tablas(resumen).forEach(([titulo, head, rows]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...rows]), titulo.slice(0, 31)));
+    tablasCierre(resumen).forEach(([titulo, head, rows]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...rows]), titulo.slice(0, 31)));
     XLSX.writeFile(wb, `${nombreArchivo()}.xlsx`);
     sb("rpc/fn_registrar_descarga", { method: "POST", _sinAviso: true, body: JSON.stringify({ p_evento: evento?.nombre_evento || "", p_tipo: "cierre_excel", p_detalle: { evento_id: Number(eventoId) } }) }, token);
   };
 
   const exportarPDF = () => {
-    const doc = new jsPDF();
-    doc.setFontSize(16); doc.text(`Cierre de evento: ${evento?.nombre_evento || ""}`, 14, 18);
-    doc.setFontSize(10); doc.text(`Total de atenciones: ${resumen.total} · Derivaciones: ${resumen.derivados} · Masajes masivos: ${resumen.masajesMasivos}`, 14, 26);
-    let y = 32;
-    tablas(resumen).forEach(([titulo, head, rows]) => {
-      if (!rows.length) return;
-      doc.setFontSize(12); doc.text(titulo, 14, y + 6);
-      autoTable(doc, { startY: y + 9, head: [head], body: rows, styles: { fontSize: 9 }, headStyles: { fillColor: [0, 121, 107] } });
-      y = doc.lastAutoTable.finalY + 4;
-    });
+    const doc = construirPdfCierre(jsPDF, autoTable, evento, resumen);
     doc.save(`${nombreArchivo()}.pdf`);
     sb("rpc/fn_registrar_descarga", { method: "POST", _sinAviso: true, body: JSON.stringify({ p_evento: evento?.nombre_evento || "", p_tipo: "cierre_pdf", p_detalle: { evento_id: Number(eventoId) } }) }, token);
   };
@@ -154,7 +136,7 @@ export function CierreEvento({ usuario }) {
               <button type="button" onClick={exportarPDF} style={{ minHeight: 44, padding: "0 16px", borderRadius: 4, border: `1px solid ${C.border}`, background: C.surface, color: C.text }}>Descargar PDF</button>
             </div>
           </div>
-          {tablas(resumen).map(([titulo, head, rows]) => rows.length > 0 && (
+          {tablasCierre(resumen).map(([titulo, head, rows]) => rows.length > 0 && (
             <div key={titulo} style={{ border: `1px solid ${C.border}`, borderRadius: 4, background: C.surface, overflowX: "auto" }}>
               <h3 style={{ margin: 0, padding: "10px 12px", fontSize: 14, borderBottom: `1px solid ${C.border}` }}>{titulo}</h3>
               <table style={{ width: "100%", borderCollapse: "collapse" }}>

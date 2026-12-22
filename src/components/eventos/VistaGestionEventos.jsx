@@ -3,6 +3,7 @@ import { C, S, Icon } from "../../config/theme";
 import { sb, getToken } from "../../config/supabase";
 import { toast } from "../ui/use-toast";
 import { hoyLocal } from "../../config/fechas";
+import { debeCerrarse } from "../../config/finEvento";
 
 export function VistaGestionEventos({ usuario }) {
   const [eventos, setEventos] = useState([]);
@@ -21,22 +22,28 @@ export function VistaGestionEventos({ usuario }) {
       ]);
 
       if (evs) {
-        // Auto-cerrar eventos que ya pasaron su fecha_fin
-        const hoy = hoyLocal();
+        // Auto-cerrar eventos que ya terminaron (fecha_fin + hora_fin, hora de Chile,
+        // con 15 min de margen). Normalmente ya los cerró la base; esto es respaldo.
+        const ahora = new Date();
         const eventosActualizados = [];
+        let cerroAlguno = false;
 
         for (const ev of evs) {
-          if (ev.estado === "activo" && ev.fecha_fin && ev.fecha_fin < hoy) {
-            // Cerrar automáticamente
-            await sb(`equipos_evento?id=eq.${ev.id}`, {
+          if (debeCerrarse(ev, ahora)) {
+            const fecha_cierre = ahora.toISOString();
+            const filas = await sb(`equipos_evento?id=eq.${ev.id}&estado=eq.activo`, {
               method: "PATCH",
-              body: JSON.stringify({ estado: "cerrado", fecha_cierre: new Date().toISOString() })
+              body: JSON.stringify({ estado: "cerrado", cerrado_automaticamente: true, fecha_cierre })
             }, usuario?.token);
-            eventosActualizados.push({ ...ev, estado: "cerrado", fecha_cierre: new Date().toISOString() });
+            const ok = Array.isArray(filas) ? filas.length > 0 : !!filas;
+            if (ok) cerroAlguno = true;
+            eventosActualizados.push(ok ? { ...ev, estado: "cerrado", cerrado_automaticamente: true, fecha_cierre } : ev);
           } else {
             eventosActualizados.push(ev);
           }
         }
+        // Que salga solo el reporte de cierre en PDF por correo
+        if (cerroAlguno) fetch("/api/reportes-cierre", { method: "POST" }).catch(() => {});
 
         setEventos(eventosActualizados);
       }
