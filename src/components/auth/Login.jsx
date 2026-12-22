@@ -73,8 +73,7 @@ export function Login({ onLogin, aviso = "" }) {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'DM Sans', sans-serif" }}>
-      <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}>
       <div style={{ width: 420, padding: 48, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 20 }}>
         <div style={{ textAlign: "center", marginBottom: 36 }}>
           {/* Logo animado: el anillo de triaje se dibuja verde→amarillo→rojo, late la cruz y aparece el nombre */}
@@ -103,16 +102,16 @@ export function Login({ onLogin, aviso = "" }) {
               <path className="t360-arco t360-a3" d="M 20.56 67 A 34 34 0 0 1 40.92 17.24" fill="none" stroke="#F87171" strokeWidth="10" strokeLinecap="round"/>
             </g>
             <g className="t360-cruz">
-              <rect x="37" y="44" width="26" height="13" rx="3.5" fill="#FFFFFF"/>
-              <rect x="43.5" y="37.5" width="13" height="26" rx="3.5" fill="#FFFFFF"/>
+              <rect x="37" y="44" width="26" height="13" rx="3.5" fill={C.text}/>
+              <rect x="43.5" y="37.5" width="13" height="26" rx="3.5" fill={C.text}/>
             </g>
             <g className="t360-nombre">
-              <text x="104" y="56" fill="#e8f0f8" fontSize="27" fontFamily="'DM Sans', Arial, sans-serif" fontWeight="800" letterSpacing="-0.5">
-                TRIAGE<tspan fill="#00c2a8">360</tspan>
+              <text x="104" y="56" fill={C.text} fontSize="27" fontFamily="inherit" fontWeight="800" letterSpacing="-0.5">
+                TRIAGE<tspan fill={C.accent}>360</tspan>
               </text>
             </g>
             <g className="t360-tag">
-              <text x="105" y="74" fill="#7a90a8" fontSize="9" fontFamily="'DM Sans', Arial, sans-serif" letterSpacing="3">GESTIÓN CLÍNICA INTELIGENTE</text>
+              <text x="105" y="74" fill={C.textMuted} fontSize="9" fontFamily="inherit" letterSpacing="3">GESTIÓN CLÍNICA INTELIGENTE</text>
             </g>
           </svg>
         </div>

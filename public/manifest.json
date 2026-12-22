@@ -13,6 +13,6 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#0d1117",
-  "background_color": "#0d1117"
+  "theme_color": "#ffffff",
+  "background_color": "#f3f5f7"
 }

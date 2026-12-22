@@ -5,6 +5,10 @@ import App from './App';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import reportWebVitals from './reportWebVitals';
 import { registrarServiceWorker } from './serviceWorkerRegistration';
+import { TEMA_ACTUAL } from './config/theme';
+
+// El tema (claro u oscuro) también cambia los componentes de la interfaz, no solo los colores en línea
+document.documentElement.setAttribute('data-tema', TEMA_ACTUAL);
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

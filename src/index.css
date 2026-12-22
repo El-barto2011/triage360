@@ -35,6 +35,30 @@
 
     --radius: 0.5rem;
   }
+
+  /* Claro clínico (por defecto desde dic 2026): mismo set de variables en claro */
+  [data-tema="claro"] {
+    --background: 210 20% 96%;      /* #f3f5f7 */
+    --foreground: 210 16% 12%;      /* #1a1f24 */
+    --card: 0 0% 100%;
+    --card-foreground: 210 16% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 16% 12%;
+    --primary: 174 100% 24%;        /* #00796b */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 20% 96%;
+    --secondary-foreground: 210 16% 12%;
+    --muted: 210 20% 96%;
+    --muted-foreground: 209 10% 38%; /* #56616b */
+    --accent: 174 60% 94%;
+    --accent-foreground: 174 100% 22%;
+    --destructive: 0 66% 47%;       /* #c62828 */
+    --destructive-foreground: 0 0% 100%;
+    --border: 210 13% 89%;          /* #dfe3e7 */
+    --input: 210 13% 89%;
+    --ring: 174 100% 24%;
+    --radius: 0.25rem;
+  }
 }
 
 @layer base {
@@ -43,7 +67,7 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -79,3 +103,7 @@ tbody tr {
 tbody tr:hover {
   background: rgba(0, 194, 168, 0.04) !important;
 }
+
+/* Claro clínico: sin sombras infladas en tarjetas y diálogos */
+[data-tema="claro"] .shadow-sm, [data-tema="claro"] .shadow, [data-tema="claro"] .shadow-md, [data-tema="claro"] .shadow-lg { box-shadow: none !important; }
+[data-tema="claro"] .rounded-xl, [data-tema="claro"] .rounded-2xl { border-radius: 6px !important; }

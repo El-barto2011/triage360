@@ -30,7 +30,7 @@ export function RecuperarPassword({ recuperacion, onTerminar }) {
   const label = { display: "block", fontSize: 11, fontWeight: 700, color: C.textMuted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 };
 
   return (
-    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'DM Sans', sans-serif", padding: 16 }}>
+    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit", padding: 16 }}>
       <div style={{ width: 420, maxWidth: "100%", padding: 40, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 20 }}>
         <div style={{ fontSize: 20, fontWeight: 800, color: C.text, marginBottom: 6 }}>🔒 Nueva contraseña</div>
         {!enlaceInvalido && (

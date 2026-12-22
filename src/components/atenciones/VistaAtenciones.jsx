@@ -73,23 +73,14 @@ export function VistaAtenciones({ usuario, industria }) {
 
   return (
     <div>
-      {/* Resumen */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginBottom: 24 }}>
+      {/* Resumen en una línea (sin cajas de números) */}
+      <p style={{ margin: "0 0 16px", fontSize: 14, color: C.textMuted }}>
+        {atenciones.length} atenciones
         {PROFESIONES.map(p => {
           const count = atenciones.filter(a => a.profesion_real === p).length;
-          const color = coloresProfesion[p];
-          return (
-            <div key={p} style={{ background: C.surface, border: `1px solid ${C.border}`, borderLeft: `3px solid ${color}`, borderRadius: 10, padding: "14px 16px" }}>
-              <div style={{ fontSize: 26, fontWeight: 800, color, lineHeight: 1 }}>{count}</div>
-              <div style={{ fontSize: 11, color: C.textMuted, marginTop: 5 }}>{p}</div>
-            </div>
-          );
+          return count ? <span key={p}> · {count} {p.toLowerCase()}</span> : null;
         })}
-        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderLeft: `3px solid ${C.accent}`, borderRadius: 10, padding: "14px 16px" }}>
-          <div style={{ fontSize: 26, fontWeight: 800, color: C.accent, lineHeight: 1 }}>{atenciones.length}</div>
-          <div style={{ fontSize: 11, color: C.textMuted, marginTop: 5 }}>Total atenciones</div>
-        </div>
-      </div>
+      </p>
 
       {/* Filtros y botón */}
       <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap", alignItems: "center" }}>
