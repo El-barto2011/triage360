@@ -78,8 +78,8 @@ export function Login({ onLogin, aviso = "" }) {
       <div style={{ width: 420, maxWidth: "100%", boxSizing: "border-box", padding: "clamp(24px, 7vw, 48px)", backgroundColor: C.surface, border: `1px solid ${C.border}`, borderRadius: 20, backgroundImage: FRANJA_TRIAJE, backgroundSize: "100% 5px", backgroundRepeat: "no-repeat", backgroundPosition: "top", overflow: "hidden" }}>
         <div style={{ textAlign: "center", marginBottom: 36 }}>
           {/* Logo animado: el anillo de triaje se dibuja verde→amarillo→rojo, late la cruz y aparece el nombre */}
-          <div className={anima ? "t360-anima" : ""}>
-          <svg viewBox="0 0 320 92" xmlns="http://www.w3.org/2000/svg" style={{ width: "100%", maxWidth: 300, margin: "0 auto 4px", display: "block" }}>
+          <div className={anima ? "t360-anima" : ""} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14 }}>
+          <svg viewBox="8 8 84 84" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style={{ width: 76, height: 76, flexShrink: 0, display: "block" }}>
             <style>{`
               @keyframes t360dibujar { from { stroke-dashoffset: 62.2; } to { stroke-dashoffset: 0; } }
               @keyframes t360pop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: scale(1); } }
@@ -107,16 +107,16 @@ export function Login({ onLogin, aviso = "" }) {
               <rect x="37" y="44" width="26" height="13" rx="3.5" fill="#0E7C6E"/>
               <rect x="43.5" y="37.5" width="13" height="26" rx="3.5" fill="#0E7C6E"/>
             </g>
-            <g className="t360-nombre">
-              <text x="104" y="56" fill={C.text} fontSize="27" fontFamily="inherit" fontWeight="800" letterSpacing="-0.5">
-                TRIAGE<tspan fill={C.accent}>360</tspan>
-              </text>
-            </g>
           </svg>
-          {/* Frase en HTML (no dentro del SVG) para que nunca se corte, siempre en dos líneas */}
-          <p className="t360-tag" style={{ ...ESTILO_LEMA, margin: "0 auto", maxWidth: 300, textAlign: "center" }}>
-            <LemaT360 />
-          </p>
+          {/* Nombre y frase juntos, alineados a la izquierda como en el menú de la app */}
+          <div style={{ textAlign: "left", minWidth: 0 }}>
+            <div className="t360-nombre" style={{ fontSize: 30, fontWeight: 800, letterSpacing: -0.5, lineHeight: 1.05, color: C.text }}>
+              TRIAGE<span style={{ color: C.accent }}>360</span>
+            </div>
+            <p className="t360-tag" style={{ ...ESTILO_LEMA, margin: "4px 0 0" }}>
+              <LemaT360 />
+            </p>
+          </div>
           </div>
         </div>
         {modo === "recuperar" && (
