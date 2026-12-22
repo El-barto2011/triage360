@@ -19,18 +19,29 @@ const DB_NAME = "t360_offline";
 const STORE   = "cola";
 const VERSION = 1;
 
-/** Tablas cuya creación es seguro encolar offline. */
-export const SAFELIST = new Set([
+/** Tablas de atención: su creación es seguro encolar offline (llevan client_uuid). */
+export const TABLAS_ATENCION = new Set([
   "atenciones_medicas",
   "atenciones_kinesiologia",
   "fichas_masoterapia",
 ]);
 
+/** Tablas cuya creación se encola offline: las atenciones y el consentimiento que las acompaña.
+    El consentimiento solo se agrega (no se edita) y su tabla no tiene client_uuid: no se le agrega. */
+export const SAFELIST = new Set([...TABLAS_ATENCION, "consentimientos"]);
+
+const tablaDe = (endpoint) => String(endpoint).split("?")[0].split("/")[0];
+
+/** ¿Es la creación de una atención (y no del consentimiento)? */
+export const esAtencion = (endpoint) => TABLAS_ATENCION.has(tablaDe(endpoint));
+
+/** ¿Este endpoint lleva client_uuid para evitar duplicados al reenviar? Solo las atenciones. */
+export const llevaClientUuid = (endpoint) => TABLAS_ATENCION.has(tablaDe(endpoint));
+
 /** ¿El endpoint (posiblemente con querystring) apunta a una tabla safelist? */
 export function esEncolable(endpoint, method) {
   if ((method || "GET").toUpperCase() !== "POST") return false;
-  const tabla = String(endpoint).split("?")[0].split("/")[0];
-  return SAFELIST.has(tabla);
+  return SAFELIST.has(tablaDe(endpoint));
 }
 
 /** RPC que también se encolan: el descuento de stock de una atención registrada sin red.
@@ -108,9 +119,13 @@ export function setUsuarioCola(userId) { _usuarioCola = userId || null; _notify(
 
 /* ── Suscriptores del contador (para la UI) ──────────────────── */
 const _subs = new Set();
-const _countMio = async () => (await pendientesDe(_usuarioCola)).length;
-function _notify() { _countMio().then(n => _subs.forEach(cb => { try { cb(n); } catch (_) {} })).catch(() => {}); }
-export function subscribe(cb) { _subs.add(cb); _countMio().then(cb).catch(() => {}); return () => _subs.delete(cb); }
+const _contar = async () => {
+  const mios = await pendientesDe(_usuarioCola);
+  return { n: mios.length, conError: mios.filter((i) => i.error).length };
+};
+function _notify() { _contar().then(({ n, conError }) => _subs.forEach(cb => { try { cb(n, conError); } catch (_) {} })).catch(() => {}); }
+/** cb(total, conError): total incluye los registros "con error". */
+export function subscribe(cb) { _subs.add(cb); _contar().then(({ n, conError }) => cb(n, conError)).catch(() => {}); return () => _subs.delete(cb); }
 
 /* ── Acceso IndexedDB ────────────────────────────────────────── */
 function _openDB() {
@@ -187,6 +202,51 @@ export async function count() {
 /** Pendientes del usuario, en orden FIFO. */
 export async function pendientesDe(userId) {
   return filtrarDe(await getAll(), userId);
+}
+
+/* ── Registros "con error" ───────────────────────────────────────
+   Un rechazo definitivo del servidor (datos que nunca serán aceptados) NO borra el registro:
+   queda guardado con la marca `error`, se salta en los reenvíos automáticos y se puede
+   ver, exportar o reintentar a mano. Solo se elimina si el usuario lo descarta. */
+
+/** Cambia campos de un pendiente (IndexedDB o memoria). */
+export async function actualizar(id, cambios) {
+  if (_hasIDB) {
+    const todos = await getAll();
+    const actual = todos.find((x) => x.id === id);
+    if (!actual) return;
+    await _tx("readwrite", (store) => { store.put({ ...actual, ...cambios }); return {}; });
+  } else {
+    _mem = _mem.map((x) => (x.id === id ? { ...x, ...cambios } : x));
+  }
+  _notify();
+}
+
+/** Deja un pendiente "con error": sigue guardado pero no se reenvía solo. */
+export const marcarError = (id, info) =>
+  actualizar(id, { error: { status: info?.status ?? null, mensaje: String(info?.mensaje || "").slice(0, 300), at: Date.now() } });
+
+/** Pendientes del usuario con error (orden FIFO). */
+export async function conErrorDe(userId) {
+  return (await pendientesDe(userId)).filter((it) => it.error);
+}
+
+/** Quita la marca de error de los pendientes del usuario para que se reintenten. */
+export async function reintentarConErrorDe(userId) {
+  for (const it of await conErrorDe(userId)) await actualizar(it.id, { error: null });
+}
+
+/** Copia legible de lo que no se pudo enviar (para guardarla o enviarla al administrador). */
+export async function exportarPendientesDe(userId, { soloConError = false } = {}) {
+  const items = soloConError ? await conErrorDe(userId) : await pendientesDe(userId);
+  return JSON.stringify({
+    exportado_at: new Date().toISOString(),
+    registros: items.map((it) => {
+      let datos = null;
+      try { datos = JSON.parse(it.body); } catch (_) { datos = it.body; }
+      return { tabla_o_funcion: it.endpoint, guardado_at: it.ts ? new Date(it.ts).toISOString() : null, error: it.error || null, datos };
+    }),
+  }, null, 2);
 }
 
 /** Descarta SOLO los pendientes del usuario (los de otros usuarios no se tocan). */

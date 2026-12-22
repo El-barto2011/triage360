@@ -637,11 +637,17 @@ export function CampoConsentimiento({ value, onChange, eventoId, pacienteNombre,
 
 /** Registra el consentimiento después de guardar la atención. Si falla no bloquea la atención. */
 export async function guardarConsentimiento(form, token) {
-  const c = { ...CONSENTIMIENTO_INICIAL, ...(form?.consentimiento || {}) };
-  const listo = consentimientoListo(c);
-  const ident = normIdent(form?.tipo_identificacion === "pasaporte" ? form?.paciente_pasaporte : form?.paciente_rut);
+  const avisarFallo = () => {
+    if (typeof window !== "undefined" && window.__toastError) {
+      window.__toastError("La atención se guardó, pero el CONSENTIMIENTO NO quedó registrado. Abre la atención y repite el consentimiento, o déjalo anotado en observaciones y avisa al administrador.");
+    }
+  };
   try {
-    await sb("consentimientos", {
+    const c = { ...CONSENTIMIENTO_INICIAL, ...(form?.consentimiento || {}) };
+    const listo = consentimientoListo(c);
+    const ident = normIdent(form?.tipo_identificacion === "pasaporte" ? form?.paciente_pasaporte : form?.paciente_rut);
+    // Sin señal sb() lo deja en la cola offline, justo detrás de su atención, y lo envía al reconectar.
+    const res = await sb("consentimientos", {
       method: "POST",
       _sinAviso: true,
       body: JSON.stringify({
@@ -658,5 +664,10 @@ export async function guardarConsentimiento(form, token) {
         solicitud_id: c.solicitud_id || null,
       }),
     }, token);
-  } catch (_) { /* sin bloquear */ }
+    if (!res) { avisarFallo(); return false; }
+    return true;
+  } catch (_) {
+    avisarFallo();
+    return false;
+  }
 }

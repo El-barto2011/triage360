@@ -1,17 +1,21 @@
 import { useState, useEffect } from "react";
-import { WifiOff, RefreshCw, CheckCircle2 } from "lucide-react";
+import { WifiOff, RefreshCw, CheckCircle2, AlertTriangle, Download } from "lucide-react";
 import { subscribe } from "../../config/offlineQueue";
-import { flushOfflineQueue } from "../../config/supabase";
+import { flushOfflineQueue, reintentarConError, exportarPendientes } from "../../config/supabase";
+import { hoyLocal } from "../../config/fechas";
 
 /* ════════════════════════════════════════════════════════════
    Banner de estado de red. Muestra:
    - "Sin conexión" cuando el navegador está offline.
-   - Nº de atenciones pendientes de sincronizar + botón manual.
+   - Nº de registros pendientes de sincronizar + botón manual.
+   - Registros "con error" (el servidor los rechazó): siguen guardados en el dispositivo;
+     se pueden descargar y reintentar.
    Se oculta cuando hay conexión y no hay pendientes.
    ════════════════════════════════════════════════════════════ */
 export function OfflineBanner() {
   const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
   const [pendientes, setPendientes] = useState(0);
+  const [conError, setConError] = useState(0);
   const [sincronizando, setSincronizando] = useState(false);
 
   useEffect(() => {
@@ -19,7 +23,7 @@ export function OfflineBanner() {
     const off = () => setOnline(false);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
-    const unsub = subscribe(setPendientes);
+    const unsub = subscribe((n, e) => { setPendientes(n); setConError(e || 0); });
     return () => {
       window.removeEventListener("online", on);
       window.removeEventListener("offline", off);
@@ -34,7 +38,26 @@ export function OfflineBanner() {
     try { await flushOfflineQueue(); } finally { setSincronizando(false); }
   };
 
+  const reintentar = async () => {
+    setSincronizando(true);
+    try { await reintentarConError(); } finally { setSincronizando(false); }
+  };
+
+  // Copia de lo que el servidor rechazó, para guardarla o enviarla al administrador
+  const descargar = async () => {
+    const texto = await exportarPendientes({ soloConError: true });
+    const url = URL.createObjectURL(new Blob([texto], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `triage360_registros_con_error_${hoyLocal()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const offline = !online;
+  const sinSincronizar = pendientes - conError;
   const bg     = offline ? "#7c2d12" : "#1e3a5f";
   const borde  = offline ? "#ea580c" : "#3b82f6";
 
@@ -49,9 +72,23 @@ export function OfflineBanner() {
       {offline ? <WifiOff size={16} /> : <CheckCircle2 size={16} />}
       <span>
         {offline ? "Sin conexión · puedes seguir registrando atenciones" : "Conectado"}
-        {pendientes > 0 && ` · ${pendientes} atención(es) sin sincronizar`}
+        {sinSincronizar > 0 && ` · ${sinSincronizar} registro(s) sin sincronizar`}
       </span>
-      {pendientes > 0 && online && (
+      {conError > 0 && (
+        <span role="alert" style={{ display: "flex", alignItems: "center", gap: 6, color: "#fecaca" }}>
+          <AlertTriangle size={14} />
+          {conError} con error (guardado{conError === 1 ? "" : "s"} en este dispositivo)
+          <button onClick={descargar} style={{ display: "flex", alignItems: "center", gap: 4, background: "rgba(255,255,255,.15)", border: "none", color: "#fff", padding: "4px 10px", borderRadius: 6, fontSize: 12, cursor: "pointer" }}>
+            <Download size={13} /> Descargar
+          </button>
+          {online && (
+            <button onClick={reintentar} disabled={sincronizando} style={{ background: "rgba(255,255,255,.15)", border: "none", color: "#fff", padding: "4px 10px", borderRadius: 6, fontSize: 12, cursor: "pointer" }}>
+              Reintentar
+            </button>
+          )}
+        </span>
+      )}
+      {sinSincronizar > 0 && online && (
         <button
           onClick={sincronizar}
           disabled={sincronizando}
