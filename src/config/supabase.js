@@ -330,3 +330,29 @@ if (typeof window !== "undefined") {
     flushOfflineQueue();
   });
 }
+
+/* ════════════════════════════════════════════════════════════
+   LECTURAS GRANDES: paginación
+   Supabase corta cada respuesta en 1.000 filas (max_rows) sin avisar.
+   sbAll pide de a `pagina` filas hasta que llega una página incompleta,
+   así un evento de 3 días con miles de atenciones sale completo en
+   reportes, conteos y exportaciones. Siempre fija un orden estable.
+   ════════════════════════════════════════════════════════════ */
+export const conOrdenEstable = (endpoint) => {
+  const [ruta, qs = ""] = endpoint.split("?");
+  const params = qs ? qs.split("&") : [];
+  if (!params.some(p => p.startsWith("order="))) params.push("order=id.asc");
+  return `${ruta}?${params.join("&")}`;
+};
+
+export const sbAll = async (endpoint, options = {}, token = null, { pagina = 1000, maximo = 100000 } = {}) => {
+  const base = conOrdenEstable(endpoint);
+  const filas = [];
+  for (let offset = 0; offset < maximo; offset += pagina) {
+    const parte = await sb(`${base}&limit=${pagina}&offset=${offset}`, options, token);
+    if (!Array.isArray(parte)) return filas.length ? filas : parte;   // error o sin red: lo que haya
+    filas.push(...parte);
+    if (parte.length < pagina) break;
+  }
+  return filas;
+};

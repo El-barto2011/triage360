@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { C, S } from "../../config/theme";
-import { sb } from "../../config/supabase";
+import { sb, sbAll } from "../../config/supabase";
 import { diasHastaVenc, estadoVenc, estadoStock } from "../../config/constants";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
@@ -121,8 +121,8 @@ export function Dashboard({ carros, usuario, esAdmin, permisos, onNavigate }) {
     const inicioMes = fechaLocal(inicioMesLocalISO());
     Promise.all([
       sb("contenedores_medicamentos?deleted_at=is.null&select=tipo,nombre,stock,minimo,fecha_vencimiento,nombre_insumo,cajon,unidad", {}, usuario.token),
-      sb(`atenciones_medicas?fecha_atencion=eq.${hoyFecha}&deleted_at=is.null&select=id`, {}, usuario.token),
-      sb(`atenciones_medicas?fecha_atencion=gte.${inicioMes}&deleted_at=is.null&select=id`, {}, usuario.token),
+      sbAll(`atenciones_medicas?fecha_atencion=eq.${hoyFecha}&deleted_at=is.null&select=id`, {}, usuario.token),
+      sbAll(`atenciones_medicas?fecha_atencion=gte.${inicioMes}&deleted_at=is.null&select=id`, {}, usuario.token),
     ]).then(([data, hoy, mes]) => {
       if (data) {
         setCarrosDB(data.filter(i => i.tipo === "carro"));

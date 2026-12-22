@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { C, S } from "../../config/theme";
-import { sb } from "../../config/supabase";
+import { sb, sbAll } from "../../config/supabase";
 import { toast } from "../ui/use-toast";
 import { confirmDialog } from "../ui/confirm";
 
@@ -18,10 +18,10 @@ export function GestionPacientes({ usuario }) {
   const cargar = async () => {
     setLoading(true);
     const [pac, med, kine, maso] = await Promise.all([
-      sb("pacientes?select=id,identificacion,tipo_identificacion,nombre,edad,alergias,antecedentes&order=nombre", {}, usuario?.token),
-      sb("atenciones_medicas?deleted_at=is.null&select=paciente_id", {}, usuario?.token),
-      sb("atenciones_kinesiologia?deleted_at=is.null&select=paciente_id", {}, usuario?.token),
-      sb("fichas_masoterapia?deleted_at=is.null&select=paciente_id", {}, usuario?.token),
+      sbAll("pacientes?select=id,identificacion,tipo_identificacion,nombre,edad,alergias,antecedentes&order=nombre", {}, usuario?.token),
+      sbAll("atenciones_medicas?deleted_at=is.null&select=id,paciente_id", {}, usuario?.token),
+      sbAll("atenciones_kinesiologia?deleted_at=is.null&select=id,paciente_id", {}, usuario?.token),
+      sbAll("fichas_masoterapia?deleted_at=is.null&select=id,paciente_id", {}, usuario?.token),
     ]);
     const c = {};
     [...(med || []), ...(kine || []), ...(maso || [])].forEach(r => {

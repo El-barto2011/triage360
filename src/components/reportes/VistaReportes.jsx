@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { C } from "../../config/theme";
-import { sb, getToken } from "../../config/supabase";
+import { sb, sbAll, getToken } from "../../config/supabase";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel,
   getFilteredRowModel, getPaginationRowModel, flexRender,
@@ -151,17 +151,21 @@ export function VistaReportes({ usuario, esAdmin }) {
       ? `evento_id=eq.${eventoObj.id}`
       : `evento=eq.${encodeURIComponent(eventoSeleccionado)}`;
     const [atencionesKine, atencionesMed, masoterapiaMasiva, fichasMasoterapia] = await Promise.all([
-      sb(`atenciones_kinesiologia?${porEvento}&deleted_at=is.null`, {}, usuario?.token),
-      sb(`atenciones_medicas?${porEvento}&deleted_at=is.null`,      {}, usuario?.token),
-      sb(`atenciones_masoterapia_masiva?${porEvento}`,              {}, usuario?.token),
-      sb(`fichas_masoterapia?${porEvento}&deleted_at=is.null`,      {}, usuario?.token),
+      sbAll(`atenciones_kinesiologia?${porEvento}&deleted_at=is.null`, {}, usuario?.token),
+      sbAll(`atenciones_medicas?${porEvento}&deleted_at=is.null`,      {}, usuario?.token),
+      sbAll(`atenciones_masoterapia_masiva?${porEvento}`,              {}, usuario?.token),
+      sbAll(`fichas_masoterapia?${porEvento}&deleted_at=is.null`,      {}, usuario?.token),
     ]);
     // administracion_medicamentos no tiene columna de evento: se obtiene por las atenciones del evento
     // (antes se consultaba ?evento=eq… y la consulta fallaba en cada reporte).
     const idsAtenciones = (atencionesMed || []).map(a => a.id);
-    const adminMed = idsAtenciones.length > 0
-      ? await sb(`administracion_medicamentos?atencion_id=in.(${idsAtenciones.join(",")})&order=created_at.desc`, {}, usuario?.token)
-      : [];
+    // En tandas de 200 ids: con miles de atenciones la URL sería demasiado larga
+    const adminMed = [];
+    for (let i = 0; i < idsAtenciones.length; i += 200) {
+      const tanda = idsAtenciones.slice(i, i + 200);
+      const parte = await sbAll(`administracion_medicamentos?atencion_id=in.(${tanda.join(",")})&order=created_at.desc`, {}, usuario?.token);
+      if (Array.isArray(parte)) adminMed.push(...parte);
+    }
 
     let costos = [];
     if (esAdmin) costos = await sb("costos_insumos", {}, usuario?.token) || [];
