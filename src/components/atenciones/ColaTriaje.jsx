@@ -106,6 +106,12 @@ export default function ColaTriaje({ usuario }) {
     }
   };
 
+  // El médico que toma o cierra una atención sin médico queda como tratante: así puede
+  // completar la ficha (la base solo deja editarla a quien la creó o a sus tratantes).
+  const extraTratante = (paciente) => (usuario?.profesion === "Médico" && !paciente.medico_id)
+    ? { medico_id: usuario.id, medico_nombre: usuario.nombre || usuario.email }
+    : {};
+
   const cambiarEstado = async (paciente, estado, extra = {}) => {
     setCambiando(paciente.id);
     try {
@@ -145,11 +151,7 @@ export default function ColaTriaje({ usuario }) {
       ...(estado === "derivado" ? { derivacion: limpiarDerivacion(cierre.derivacion) } : {}),
     };
     // Si quien cierra es médico y la atención no tenía médico, queda registrado como tratante
-    if (usuario?.profesion === "Médico" && !paciente.medico_id) {
-      extra.medico_id = usuario.id;
-      extra.medico_nombre = usuario.nombre || usuario.email;
-    }
-    const ok = await cambiarEstado(paciente, estado, extra);
+    const ok = await cambiarEstado(paciente, estado, { ...extra, ...extraTratante(paciente) });
     if (ok) setCierre(null);
   };
 
@@ -323,7 +325,7 @@ export default function ColaTriaje({ usuario }) {
                   {/* Acciones: avanzar el estado del paciente */}
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap", width: "100%", justifyContent: "flex-end" }}>
                     {!paciente.enAtencion && (
-                      <Button variant="teal" size="sm" disabled={cambiando === paciente.id} onClick={() => cambiarEstado(paciente, "en_atencion")}>
+                      <Button variant="teal" size="sm" disabled={cambiando === paciente.id} onClick={() => cambiarEstado(paciente, "en_atencion", extraTratante(paciente))}>
                         <Play size={13} /> Atender
                       </Button>
                     )}
