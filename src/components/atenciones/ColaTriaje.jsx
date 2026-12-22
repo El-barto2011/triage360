@@ -276,7 +276,7 @@ export default function ColaTriaje({ usuario }) {
                       <div style={{ fontSize: 12, color: C.textMuted, marginTop: 2 }}>RUT: {paciente.paciente_rut}</div>
                     )}
                     {paciente.datos_extra?.["Número de dorsal"] && (
-                      <div style={{ fontSize: 12, color: C.textMuted, marginTop: 2 }}>Dorsal {paciente.datos_extra["Número de dorsal"]}</div>
+                      <div style={{ fontSize: 12, color: C.textMuted, marginTop: 2 }}>N° {paciente.datos_extra["Número de dorsal"]}</div>
                     )}
                     {paciente.alergias && paciente.alergias !== SIN_ALERGIAS && (
                       <div style={{ fontSize: 12, fontWeight: 800, color: "#ef4444", marginTop: 4 }}>⚠️ ALERGIAS: {paciente.alergias}</div>

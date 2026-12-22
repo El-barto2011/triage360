@@ -56,3 +56,11 @@ describe("datos extra y derivación", () => {
     expect(resumenDerivacion(d)).toBe("a Clínica X · en ambulancia · salida 15:40");
   });
 });
+
+describe("etiquetaCampo", () => {
+  const { etiquetaCampo } = require("./CamposAtencion");
+  test("muestra 'N° de competidor' sin cambiar la clave guardada", () => {
+    expect(etiquetaCampo("Número de dorsal")).toBe("N° de competidor");
+    expect(etiquetaCampo("Disciplina deportiva")).toBe("Disciplina deportiva");
+  });
+});

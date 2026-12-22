@@ -332,7 +332,7 @@ export function VistaGestionEventos({ usuario }) {
                     {evento.nombre_evento}
                   </div>
                   <div style={{ fontSize: 12, color: C.textMuted, marginBottom: 8 }}>
-                    {new Date(evento.fecha_evento).toLocaleDateString('es-CL')} • {evento.tipo_evento} • Masoterapia: {evento.tipo_masoterapia}
+                    {new Date(evento.fecha_evento).toLocaleDateString('es-CL')} • {evento.tipo_evento} • {evento.tipo_masoterapia === "No aplica" ? "Sin masoterapia" : `Masoterapia: ${evento.tipo_masoterapia || "—"}`}
                   </div>
                   <div style={{ fontSize: 12, color: C.textMuted }}>
                     <div>Médicos: {getProfesionalesNombres(evento.medicos)}</div>
@@ -485,9 +485,10 @@ export function VistaGestionEventos({ usuario }) {
               >
                 <option>Masivo</option>
                 <option>Específico</option>
+                <option>No aplica</option>
               </select>
               <div style={{ fontSize: 11, color: C.textMuted, marginTop: 4 }}>
-                Masivo = contador simple | Específico = fichas individuales
+                Masivo = contador simple | Específico = fichas individuales | No aplica = el evento no tiene masoterapia
               </div>
             </div>
 

@@ -24,3 +24,9 @@ test("el cierre cuenta atenciones, vendajes, insumos y rollos sin datos de pacie
   expect(r.rollos).toEqual([["Tape rígido", { abiertos: 7, terminados: 4 }]]);
   expect(JSON.stringify(r)).not.toContain("No debe salir");
 });
+
+test("evento sin masoterapia: el reporte no muestra áreas en cero", () => {
+  const { resumenCierre } = require("./cierreEvento");
+  const r = resumenCierre({ medicas: [{ id: 1, fecha_atencion: "2026-12-22", medico_nombre: "Dra. X", codigo_triaje: "VERDE" }] });
+  expect(r.porArea).toEqual([["Médica y enfermería", 1]]);
+});

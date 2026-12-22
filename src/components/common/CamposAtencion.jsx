@@ -193,7 +193,14 @@ export function MotivosRapidos({ value, onChange, industria }) {
   );
 }
 
-/** Campos propios de la industria (dorsal, disciplina, empresa contratista…). Se guardan en datos_extra. */
+/** Nombre que ve el usuario para un campo de datos_extra. La clave guardada no cambia
+    (así las atenciones antiguas siguen leyéndose): solo cambia la etiqueta.
+    "Número de dorsal" se muestra como "N° de competidor" porque en ciclismo el número
+    va en la bicicleta, no en un dorsal (pedido de Alfredo, 22-dic-2026). */
+export const ETIQUETAS_CAMPO = { "Número de dorsal": "N° de competidor" };
+export const etiquetaCampo = (clave) => ETIQUETAS_CAMPO[clave] || clave;
+
+/** Campos propios de la industria (n° de competidor, disciplina, empresa contratista…). Se guardan en datos_extra. */
 export function CamposExtra({ value, onChange, industria }) {
   const ind = industria || industriaActual();
   // No repetir lo que el formulario ya pide
@@ -201,9 +208,9 @@ export function CamposExtra({ value, onChange, industria }) {
   if (campos.length === 0) return null;
   const datos = value || {};
   return (
-    <div className={`grid gap-4 ${campos.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+    <div className={`grid gap-4 grid-cols-1 ${campos.length > 1 ? "sm:grid-cols-2" : ""}`}>
       {campos.map(c => (
-        <Field key={c} label={c}>
+        <Field key={c} label={etiquetaCampo(c)}>
           <Input value={datos[c] || ""} onChange={e => onChange({ ...datos, [c]: e.target.value })} />
         </Field>
       ))}
