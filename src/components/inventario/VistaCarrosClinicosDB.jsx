@@ -325,9 +325,11 @@ export function VistaCarrosClinicosDB({ usuario }) {
                     {carroActual.length} medicamentos totales · {CAJONES_META.length} cajones
                   </p>
                 </div>
-                <Button variant="teal" className="h-10 px-4 text-sm" onClick={() => setRegistrar({})}>
-                  <ScanLine size={16} /> Escanear caja
-                </Button>
+                {esAdmin && (
+                  <Button variant="teal" className="h-10 px-4 text-sm" onClick={() => setRegistrar({})}>
+                    <ScanLine size={16} /> Escanear caja
+                  </Button>
+                )}
               </CardContent>
             </Card>
 
@@ -451,7 +453,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
           </>
         )}
       </div>
-      {registrar && (
+      {registrar && esAdmin && (
         <ModalRegistrarLote
           items={registrar.insumo ? [registrar.insumo] : carroActual}
           insumoInicial={registrar.insumo}
@@ -465,7 +467,7 @@ export function VistaCarrosClinicosDB({ usuario }) {
         <ModalLotesInsumo
           insumo={verLotes}
           usuario={usuario}
-          puedeEditar
+          puedeEditar={esAdmin}
           onCambio={cargarCarros}
           onAgregar={() => setRegistrar({ insumo: verLotes })}
           onCerrar={() => setVerLotes(null)}

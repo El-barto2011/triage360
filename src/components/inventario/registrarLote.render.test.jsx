@@ -134,3 +134,22 @@ test("la pantalla de bolsos muestra el vencimiento y el botón Escanear caja", a
   fireEvent.click(screen.getByText("Escanear caja"));
   expect(screen.getByRole("dialog", { name: "Registrar caja o lote" })).toBeTruthy();
 });
+
+test("un médico o cualquier perfil que no sea administrador no ve Escanear caja ni puede quitar lotes", async () => {
+  mockSb.mockImplementation(async (ep) => {
+    if (String(ep).startsWith("equipos_evento")) return [{ estado: "activo", medicos: ["m-1"], bolsos_asignados: ["Bolso 1"] }];
+    if (String(ep).startsWith("contenedores_medicamentos")) {
+      return [{ id: "b1", nombre: "Bolso 1", nombre_insumo: "Ondansetrón 4mg", cajon: "Caja 1 · Inyectables", stock: 3, minimo: 2, unidad: "amp.", fecha_vencimiento: "2027-01-31" }];
+    }
+    if (String(ep).startsWith("lotes_contenedor")) return [{ id: "l1", lote: "A1", fecha_vencimiento: "2027-01-31", cantidad: 3, origen: "escaneo" }];
+    return [];
+  });
+  render(<VistaBolsosMedicamentos usuario={{ id: "m-1", rol: "profesional", profesion: "Médico", token: "t" }} />);
+  await waitFor(() => expect(screen.getByText("1 medicamentos")).toBeTruthy());
+  expect(screen.queryByText("Escanear caja")).toBeNull();
+  fireEvent.click(screen.getByText("Inyectables"));
+  fireEvent.click(screen.getByLabelText("Lotes de Ondansetrón 4mg"));
+  await waitFor(() => expect(screen.getByText("Vence 31-01-2027")).toBeTruthy());
+  expect(screen.queryByText("Quitar")).toBeNull();
+  expect(screen.queryByText("+ Registrar caja")).toBeNull();
+});

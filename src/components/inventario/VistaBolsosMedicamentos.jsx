@@ -191,9 +191,11 @@ export function VistaBolsosMedicamentos({ usuario }) {
                 <div style={S.title}>💊 {bolsoSel}</div>
                 <div style={S.subtitle}>{bolsoActual.length} medicamentos totales · 3 cajas</div>
               </div>
-              <button type="button" onClick={() => setRegistrar({})} style={{ ...S.btn('primary'), display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', fontSize: 14 }}>
-                <ScanLine size={16} /> Escanear caja
-              </button>
+              {esAdmin && (
+                <button type="button" onClick={() => setRegistrar({})} style={{ ...S.btn('primary'), display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', fontSize: 14 }}>
+                  <ScanLine size={16} /> Escanear caja
+                </button>
+              )}
             </div>
 
             {/* Grid de cajas */}
@@ -367,7 +369,7 @@ export function VistaBolsosMedicamentos({ usuario }) {
           </div>
         )}
       </div>
-      {registrar && (
+      {registrar && esAdmin && (
         <ModalRegistrarLote
           items={registrar.insumo ? [registrar.insumo] : bolsoActual}
           insumoInicial={registrar.insumo}
@@ -381,7 +383,7 @@ export function VistaBolsosMedicamentos({ usuario }) {
         <ModalLotesInsumo
           insumo={verLotes}
           usuario={usuario}
-          puedeEditar
+          puedeEditar={esAdmin}
           onCambio={cargarBolsos}
           onAgregar={() => setRegistrar({ insumo: verLotes })}
           onCerrar={() => setVerLotes(null)}
