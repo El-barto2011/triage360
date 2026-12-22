@@ -153,3 +153,23 @@ test("un médico o cualquier perfil que no sea administrador no ve Escanear caja
   expect(screen.queryByText("Quitar")).toBeNull();
   expect(screen.queryByText("+ Registrar caja")).toBeNull();
 });
+
+test("bolsos: medicamentos ordenados por nombre y bolsos en orden natural", async () => {
+  mockSb.mockImplementation(async (ep) => {
+    if (String(ep).startsWith("contenedores_medicamentos")) {
+      return [
+        { id: "x1", nombre: "Bolso 10", nombre_insumo: "Zinc", cajon: "Caja 2 · Orales", stock: 3, minimo: 1, unidad: "comp." },
+        { id: "x2", nombre: "Bolso 2", nombre_insumo: "Paracetamol 500mg", cajon: "Caja 2 · Orales", stock: 3, minimo: 1, unidad: "comp." },
+        { id: "x3", nombre: "Bolso 2", nombre_insumo: "Ibuprofeno 600mg", cajon: "Caja 2 · Orales", stock: 3, minimo: 1, unidad: "comp." },
+      ];
+    }
+    return [];
+  });
+  render(<VistaBolsosMedicamentos usuario={usuario} />);
+  await waitFor(() => expect(screen.getAllByText(/💊 Bolso 2/).length).toBeGreaterThan(0));
+  const nombres = screen.getAllByText(/💊 Bolso \d+/).map(n => n.textContent.trim());
+  expect(nombres.indexOf("💊 Bolso 2")).toBeLessThan(nombres.indexOf("💊 Bolso 10"));
+  fireEvent.click(screen.getByText("Orales"));
+  const filas = screen.getAllByText(/Ibuprofeno|Paracetamol/).map(n => n.textContent);
+  expect(filas[0]).toMatch(/Ibuprofeno/);
+});

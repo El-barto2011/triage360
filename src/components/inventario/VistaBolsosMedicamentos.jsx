@@ -4,6 +4,9 @@ import { sb } from "../../config/supabase";
 import { estadoVenc, diasHastaVenc } from "../../config/constants";
 import { ModalRegistrarLote, ModalLotesInsumo } from "./RegistrarLote";
 import { ScanLine } from "lucide-react";
+import { useIsMobile } from "../../hooks/useIsMobile";
+
+const porNombre = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true, sensitivity: "base" });
 
 const fechaCl = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("-") : "");
 
@@ -19,6 +22,7 @@ export function VistaBolsosMedicamentos({ usuario }) {
   const [verLotes, setVerLotes] = useState(null);
 
   const esAdmin = usuario?.rol === 'admin';
+  const isMobile = useIsMobile();
 
   const cargarBolsos = async () => {
     // Si es admin, cargar todos los bolsos
@@ -27,7 +31,7 @@ export function VistaBolsosMedicamentos({ usuario }) {
       if (data) {
         setBolsos(data);
         setBolsosPermitidos(['Bolso 1', 'Bolso 2', 'Bolso 3']);
-        if (data.length > 0 && !bolsoSel) setBolsoSel(data[0].nombre);
+        if (data.length > 0 && !bolsoSel) setBolsoSel([...new Set(data.map(b => b.nombre))].sort(porNombre)[0]);
       }
     } else {
       // Si es profesional, obtener eventos donde está asignado
@@ -58,7 +62,7 @@ export function VistaBolsosMedicamentos({ usuario }) {
         if (data) {
           const bolsosFiltrados = data.filter(b => bolsosAsignados.includes(b.nombre));
           setBolsos(bolsosFiltrados);
-          if (bolsosFiltrados.length > 0 && !bolsoSel) setBolsoSel(bolsosFiltrados[0].nombre);
+          if (bolsosFiltrados.length > 0 && !bolsoSel) setBolsoSel([...new Set(bolsosFiltrados.map(b => b.nombre))].sort(porNombre)[0]);
         }
       }
     }
@@ -69,7 +73,7 @@ export function VistaBolsosMedicamentos({ usuario }) {
     cargarBolsos();
   }, []);
 
-  const bolsoActual = bolsos.filter(b => b.nombre === bolsoSel);
+  const bolsoActual = bolsos.filter(b => b.nombre === bolsoSel).sort((a, b) => porNombre(a.nombre_insumo, b.nombre_insumo));
   const medicamentosBolsoActual = bolsoActual;
 
   const medicamentosCaja = (cajaId) => medicamentosBolsoActual.filter(m => m.cajon === cajaId);
@@ -129,15 +133,18 @@ export function VistaBolsosMedicamentos({ usuario }) {
     );
   }
 
-  const bolsosUnicos = [...new Set(bolsos.map(b => b.nombre))];
+  const bolsosUnicos = [...new Set(bolsos.map(b => b.nombre))].sort(porNombre);
 
   return (
-    <div style={{ display: 'flex', height: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', height: '100%' }}>
       {/* SIDEBAR - Lista de bolsos */}
-      <div style={{ width: 280, borderRight: `1px solid ${C.border}`, padding: 20, overflowY: 'auto' }}>
+      <div style={isMobile
+        ? { paddingBottom: 12, borderBottom: `1px solid ${C.border}` }
+        : { width: 280, borderRight: `1px solid ${C.border}`, padding: 20, overflowY: 'auto' }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: C.textMuted, marginBottom: 16, textTransform: 'uppercase', letterSpacing: 1 }}>
           Bolsos de Medicamentos
         </div>
+        <div style={isMobile ? { display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 } : undefined}>
         {bolsosUnicos.map(nombreBolso => {
           const alertas = alertasBolso(nombreBolso);
           const activo = bolsoSel === nombreBolso;
@@ -148,7 +155,9 @@ export function VistaBolsosMedicamentos({ usuario }) {
               style={{
                 padding: '14px 16px',
                 borderRadius: 10,
-                marginBottom: 8,
+                marginBottom: isMobile ? 0 : 8,
+                flexShrink: 0,
+                minWidth: isMobile ? 150 : undefined,
                 cursor: 'pointer',
                 background: activo ? C.accentDim : C.surface2,
                 border: `1px solid ${activo ? C.accent : C.border}`,
@@ -180,26 +189,27 @@ export function VistaBolsosMedicamentos({ usuario }) {
             </div>
           );
         })}
+        </div>
       </div>
 
       {/* MAIN - Cajas del bolso seleccionado */}
-      <div style={{ flex: 1, padding: 32, overflowY: 'auto' }}>
+      <div style={{ flex: 1, minWidth: 0, padding: isMobile ? '16px 0 0' : 32, overflowY: 'auto' }}>
         {bolsoSel ? (
           <>
             <div style={{ marginBottom: 32, display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={S.title}>💊 {bolsoSel}</div>
-                <div style={S.subtitle}>{bolsoActual.length} medicamentos totales · 3 cajas</div>
+                <div style={S.subtitle}>{bolsoActual.length} medicamentos en total · 3 cajas</div>
               </div>
               {esAdmin && (
-                <button type="button" onClick={() => setRegistrar({})} style={{ ...S.btn('primary'), display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', fontSize: 14 }}>
+                <button type="button" onClick={() => setRegistrar({})} style={{ ...S.btn('primary'), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '12px 16px', fontSize: 14, width: isMobile ? '100%' : undefined }}>
                   <ScanLine size={16} /> Escanear caja
                 </button>
               )}
             </div>
 
             {/* Grid de cajas */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, marginBottom: 24 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, marginBottom: 24 }}>
               {CAJAS_META.map(caja => {
                 const meds = medicamentosCaja(caja.id);
                 const alertas = alertasCaja(caja.id);
@@ -272,7 +282,7 @@ export function VistaBolsosMedicamentos({ usuario }) {
 
                     {/* Contenido de la caja (medicamentos) */}
                     {abierta && (
-                      <div style={{ padding: 20 }}>
+                      <div style={{ padding: isMobile ? 12 : 20, overflowX: 'auto' }}>
                         <table style={{ width: '100%', fontSize: 13 }}>
                           <thead>
                             <tr>
