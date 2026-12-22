@@ -848,7 +848,7 @@ export function VistaReportes({ usuario, esAdmin }) {
       {datosReporte && (
         <>
           {/* ── KPI Summary ─────────────────────────────── */}
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { label: "Kinesiología",     value: datosReporte.totalKine,              icon: Activity,    color: C.blue   },
               { label: "Atenciones Méd.",  value: datosReporte.totalMedicas,           icon: Stethoscope, color: C.accent },

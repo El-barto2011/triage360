@@ -463,7 +463,7 @@ export function VistaAtencionesMedicas({ usuario, carros }) {
             <CampoConsentimiento value={form.consentimiento} onChange={v => setForm(f => ({ ...f, consentimiento: v }))} eventoId={form.evento_id} pacienteNombre={form.paciente_nombre} token={usuario?.token} />
 
             {/* Fecha + Hora */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Fecha de Atención" required>
                 <Input type="date" value={form.fecha_atencion || ""} onChange={e => setForm(f => ({ ...f, fecha_atencion: e.target.value }))} />
               </Field>
@@ -506,7 +506,7 @@ export function VistaAtencionesMedicas({ usuario, carros }) {
             <Separator />
 
             {/* Paciente */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Nombre del Paciente" required>
                 <Input value={form.paciente_nombre || ""} onChange={e => setForm(f => ({ ...f, paciente_nombre: e.target.value }))} placeholder="Juan Pérez" />
               </Field>
@@ -538,7 +538,7 @@ export function VistaAtencionesMedicas({ usuario, carros }) {
 
             <CampoAlergias value={form.alergias} onChange={v => setForm(f => ({ ...f, alergias: v }))} ficha={pacienteFicha} />
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               <Field label="Edad">
                 <Input type="number" value={form.paciente_edad || ""} onChange={e => setForm(f => ({ ...f, paciente_edad: e.target.value }))} placeholder="35" />
               </Field>
@@ -601,7 +601,7 @@ export function VistaAtencionesMedicas({ usuario, carros }) {
               </div>
               {(form.medicamentos_prescritos || []).map((med, i) => (
                 <div key={i} className="rounded-lg border p-3 space-y-2" style={{ borderColor: C.border, background: med.urgente ? C.redDim : C.surface }}>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <Input placeholder="Medicamento" list="dl-catalogo-meds" value={med.nombre} onChange={e => actualizarMedicamento(i, "nombre", e.target.value)} />
                     <Input placeholder="Dosis" value={med.dosis} onChange={e => actualizarMedicamento(i, "dosis", e.target.value)} />
                     <select className={selectCls} value={med.via} onChange={e => actualizarMedicamento(i, "via", e.target.value)}>

@@ -359,7 +359,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
           <div className="space-y-5 py-2">
             <CampoConsentimiento value={form.consentimiento} onChange={v => setForm(f => ({ ...f, consentimiento: v }))} eventoId={form.evento_id} pacienteNombre={form.paciente_nombre} token={usuario?.token} />
             {/* Fecha + Hora */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Fecha de Atención" required>
                 <Input type="date" value={form.fecha_atencion || ""} onChange={e => setForm(f => ({ ...f, fecha_atencion: e.target.value }))} />
               </Field>
@@ -399,7 +399,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
             <Separator />
 
             {/* Paciente */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Nombre del Paciente" required>
                 <Input value={form.paciente_nombre || ""} onChange={e => setForm(f => ({ ...f, paciente_nombre: e.target.value }))} placeholder="Juan Pérez" />
               </Field>
@@ -415,7 +415,7 @@ export function VistaAtencionesEnfermeria({ usuario }) {
 
             <CampoAlergias value={form.alergias} onChange={v => setForm(f => ({ ...f, alergias: v }))} ficha={pacienteFicha} />
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               <Field label="Edad">
                 <Input type="number" value={form.paciente_edad || ""} onChange={e => setForm(f => ({ ...f, paciente_edad: e.target.value }))} placeholder="35" />
               </Field>

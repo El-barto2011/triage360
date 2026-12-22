@@ -73,8 +73,8 @@ export function Login({ onLogin, aviso = "" }) {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit" }}>
-      <div style={{ width: 420, padding: 48, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 20 }}>
+    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit", padding: 16, boxSizing: "border-box" }}>
+      <div style={{ width: 420, maxWidth: "100%", boxSizing: "border-box", padding: "clamp(24px, 7vw, 48px)", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 20 }}>
         <div style={{ textAlign: "center", marginBottom: 36 }}>
           {/* Logo animado: el anillo de triaje se dibuja verde→amarillo→rojo, late la cruz y aparece el nombre */}
           <svg viewBox="0 0 320 100" xmlns="http://www.w3.org/2000/svg" className={anima ? "t360-anima" : ""} style={{ width: "100%", maxWidth: 300, margin: "0 auto 8px", display: "block" }}>

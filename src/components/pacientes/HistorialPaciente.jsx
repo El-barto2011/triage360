@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { C, S } from '../../config/theme'
 import { sb } from '../../config/supabase'
 import { toast } from '../ui/use-toast'
-import { normIdent, esPasaporte } from '../../config/pacientes'
+import { normIdent, esPasaporte, propsCampoRut } from '../../config/pacientes'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
@@ -321,9 +321,11 @@ export function HistorialPaciente({ usuario }) {
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <input
-            style={{ ...S.input, flex: 1 }}
+            style={{ ...S.input, flex: 1, minWidth: 0 }}
             type="text"
-            placeholder="12.345.678-9  ó  12345678-9  ó  A12345678..."
+            aria-label="RUT o pasaporte del paciente"
+            placeholder="RUT o pasaporte"
+            {...propsCampoRut}
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && buscar()}

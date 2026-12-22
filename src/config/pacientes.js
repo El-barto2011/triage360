@@ -150,3 +150,25 @@ export async function fetchHistorialUnificado(sb, ident, token) {
   }, token);
   return unificarHistorial(res);
 }
+
+/** Deja un RUT como 12.345.678-K al salir del campo. Si no parece RUT
+    (pasaporte, o muy corto), lo devuelve tal cual. */
+export function formatearRut(valor) {
+  const v = cleanIdent(valor);
+  if (!v || esPasaporte(v)) return valor || "";
+  const limpio = v.replace(/[.-]/g, "").toUpperCase();
+  if (!/^\d{6,8}[\dK]$/.test(limpio)) return valor;
+  const cuerpo = limpio.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${cuerpo}-${limpio.slice(-1)}`;
+}
+
+/** Props para el campo de RUT en el celular: 16 px (iOS no hace zoom), sin
+    autocorrector ni mayúscula inicial, y teclado de texto porque el DV puede ser K. */
+export const propsCampoRut = {
+  inputMode: "text",
+  autoComplete: "off",
+  autoCorrect: "off",
+  autoCapitalize: "characters",
+  spellCheck: false,
+  enterKeyHint: "next",
+};

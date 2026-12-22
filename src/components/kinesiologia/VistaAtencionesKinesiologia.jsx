@@ -12,7 +12,7 @@ import { cn } from "../../lib/utils";
 import { Activity, Plus, X, ClipboardList, Backpack, AlertTriangle } from "lucide-react";
 import { useEvento } from "../common/SelectorEvento";
 import { toast } from "../ui/use-toast";
-import { fetchPaciente, fetchHistorialUnificado, validarRut } from "../../config/pacientes";
+import { fetchPaciente, fetchHistorialUnificado, validarRut, formatearRut, propsCampoRut } from "../../config/pacientes";
 import { HistorialResumen } from "../common/HistorialResumen";
 import { CampoConsentimiento, CONSENTIMIENTO_INICIAL, faltaConsentimiento, guardarConsentimiento, CampoVendajes } from "../common/CamposAtencion";
 import { confirmDialog } from "../ui/confirm";
@@ -315,7 +315,7 @@ export function VistaAtencionesKinesiologia({ usuario }) {
           <div className="space-y-4 py-2">
             <CampoConsentimiento value={form.consentimiento} onChange={v => setForm(f => ({ ...f, consentimiento: v }))} eventoId={form.evento_id} pacienteNombre={form.paciente_nombre} token={usuario?.token} />
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Fecha de Atención" required>
                 <Input type="date" value={form.fecha_atencion || ""} onChange={e => setForm(f => ({ ...f, fecha_atencion: e.target.value }))} />
               </Field>
@@ -324,18 +324,18 @@ export function VistaAtencionesKinesiologia({ usuario }) {
               </Field>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Nombre del Paciente" required>
                 <Input value={form.paciente_nombre || ""} onChange={e => setForm(f => ({ ...f, paciente_nombre: e.target.value }))} placeholder="Juan Pérez" />
               </Field>
               <Field label="RUT">
-                <Input value={form.paciente_rut || ""} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, paciente_rut: v })); buscarPacientePorRut(v); }} placeholder="12.345.678-9" />
+                <Input value={form.paciente_rut || ""} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, paciente_rut: v })); buscarPacientePorRut(v); }} onBlur={e => { const f2 = formatearRut(e.target.value); if (f2 !== e.target.value) setForm(f => ({ ...f, paciente_rut: f2 })); }} placeholder="12.345.678-9" aria-label="RUT del paciente" {...propsCampoRut} />
                 {pacienteFicha?.alergias && <p style={{ marginTop: 6, fontSize: 12, fontWeight: 800, color: C.red }}>⚠️ ALERGIAS: {pacienteFicha.alergias}</p>}
                 {historialPaciente.length > 0 && <p className="text-xs text-green-400 mt-1">✓ {historialPaciente.length} atención{historialPaciente.length > 1 ? "es" : ""} previa{historialPaciente.length > 1 ? "s" : ""}</p>}
               </Field>
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               <Field label="Edad">
                 <Input type="number" value={form.paciente_edad || ""} onChange={e => setForm(f => ({ ...f, paciente_edad: e.target.value }))} placeholder="35" />
               </Field>

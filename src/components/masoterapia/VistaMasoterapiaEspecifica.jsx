@@ -13,7 +13,7 @@ import { cn } from "../../lib/utils";
 import { Waves, Plus, TrendingDown, CheckCircle2 } from "lucide-react";
 import { useEvento } from "../common/SelectorEvento";
 import { toast } from "../ui/use-toast";
-import { fetchPaciente, fetchHistorialUnificado, validarRut } from "../../config/pacientes";
+import { fetchPaciente, fetchHistorialUnificado, validarRut, formatearRut, propsCampoRut } from "../../config/pacientes";
 import { HistorialResumen } from "../common/HistorialResumen";
 import { CampoConsentimiento, CONSENTIMIENTO_INICIAL, faltaConsentimiento, guardarConsentimiento } from "../common/CamposAtencion";
 import { confirmDialog } from "../ui/confirm";
@@ -315,7 +315,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
             <Field label={form.tipo_identificacion === "rut" ? "RUT" : "Pasaporte"}>
               {form.tipo_identificacion === "rut" ? (
                 <>
-                  <Input value={form.paciente_rut || ""} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, paciente_rut: v })); if (v.length >= 8) buscarPacientePorRut(v); }} placeholder="12345678-9" />
+                  <Input value={form.paciente_rut || ""} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, paciente_rut: v })); if (v.length >= 8) buscarPacientePorRut(v); }} onBlur={e => { const f2 = formatearRut(e.target.value); if (f2 !== e.target.value) setForm(f => ({ ...f, paciente_rut: f2 })); }} placeholder="12.345.678-9" aria-label="RUT del paciente" {...propsCampoRut} />
                   {pacienteFicha?.alergias && <p style={{ marginTop: 6, fontSize: 12, fontWeight: 800, color: C.red }}>⚠️ ALERGIAS: {pacienteFicha.alergias}</p>}
                 </>
               ) : (
@@ -326,7 +326,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
             {/* Historial */}
             <HistorialResumen items={historialPaciente} ficha={pacienteFicha} />
 
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="col-span-2">
                 <Field label="Nombre del Paciente" required>
                   <Input value={form.paciente_nombre || ""} onChange={e => setForm(f => ({ ...f, paciente_nombre: e.target.value }))} placeholder="Nombre del deportista" />
@@ -342,8 +342,8 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
               </Field>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
                 <Field label="Evento" required>
                   <select className={selectCls} value={form.evento || ""} onChange={e => setForm(f => ({ ...f, evento: e.target.value }))}>
                     {eventos.map(ev => <option key={ev.id} value={ev.nombre_evento}>{ev.nombre_evento}</option>)}
@@ -365,7 +365,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
                 placeholder="¿Por qué viene el paciente? Descripción del motivo..."
               />
             </Field>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Field label="Tipo de Molestia">
                 <Input
                   value={form.tipo_molestia || ""}
@@ -423,7 +423,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
             <Separator />
 
             {/* Escala de dolor */}
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div className="space-y-2">
                 <Label>Dolor Inicial (1–10)</Label>
                 <div className="flex items-center gap-3">
@@ -483,7 +483,7 @@ export function VistaMasoterapiaEspecifica({ usuario }) {
                 <div><p className="font-semibold mb-1">Motivo de Atención</p><p>{form.motivo_atencion}</p></div>
               )}
               {(form.tipo_molestia || form.zona_afectada || form.tipo_masaje) && (
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {form.tipo_molestia && (
                     <div>
                       <p className="text-xs font-semibold mb-1" style={{ color: C.textMuted }}>Tipo de molestia</p>

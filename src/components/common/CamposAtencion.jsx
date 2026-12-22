@@ -6,7 +6,7 @@ import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { Field, selectCls } from "./FormControls";
 import { getIndustria } from "../../config/permisos";
-import { normIdent } from "../../config/pacientes";
+import { normIdent, formatearRut, propsCampoRut } from "../../config/pacientes";
 import { TEXTO_VERBAL, TEXTO_URGENCIA, textoEscrito, VERSION_TEXTOS } from "../../config/textosConsentimiento";
 import { FirmaPantalla } from "./FirmaPantalla";
 import { FirmaPorQR } from "./FirmaPorQR";
@@ -63,7 +63,7 @@ export function IdentificacionPaciente({ form, setForm, onBuscar, previas = 0 })
   const campo = esPasaporte ? "paciente_pasaporte" : "paciente_rut";
   return (
     <Field label={esPasaporte ? "Pasaporte" : "RUT"}>
-      <div className="flex gap-2">
+      <div className="flex flex-col sm:flex-row gap-2">
         <div className="flex gap-1 shrink-0">
           {["rut", "pasaporte"].map(tipo => (
             <Button
@@ -80,7 +80,11 @@ export function IdentificacionPaciente({ form, setForm, onBuscar, previas = 0 })
         <Input
           value={form[campo] || ""}
           onChange={e => { const v = e.target.value; setForm(f => ({ ...f, [campo]: v })); onBuscar(v, esPasaporte ? "pasaporte" : "rut"); }}
+          onBlur={esPasaporte ? undefined : e => { const f2 = formatearRut(e.target.value); if (f2 !== e.target.value) setForm(f => ({ ...f, paciente_rut: f2 })); }}
           placeholder={esPasaporte ? "AB1234567" : "12.345.678-9"}
+          aria-label={esPasaporte ? "Pasaporte del paciente" : "RUT del paciente"}
+          className="flex-1"
+          {...(esPasaporte ? { autoCapitalize: "characters", autoCorrect: "off", spellCheck: false } : propsCampoRut)}
         />
       </div>
       {previas > 0 && (
@@ -260,8 +264,8 @@ export function SignosVitales({ form, setForm }) {
         Signos Vitales
         {exigido && <span className="ml-2 text-xs font-normal" style={{ color: "#f59e0b" }}>recomendados en rojo y amarillo</span>}
       </p>
-      <div className="grid grid-cols-3 gap-4">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+        <div className="space-y-1.5 col-span-2 sm:col-span-1">
           <Label>Presión Arterial (mmHg)</Label>
           <div className="flex items-center gap-1.5">
             <Input type="number" placeholder="120" className="w-20" value={form.presion_sistolica || ""} onChange={set("presion_sistolica")} />
@@ -312,7 +316,7 @@ export function CamposDerivacion({ value, onChange }) {
   return (
     <div className="rounded-lg border p-4 space-y-3" style={{ borderColor: "#3b82f6" }}>
       <p className="text-sm font-semibold" style={{ color: "#3b82f6" }}>Derivación</p>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label="Destino">
           <Input value={d.destino || ""} onChange={set("destino")} placeholder="Centro asistencial" />
         </Field>
