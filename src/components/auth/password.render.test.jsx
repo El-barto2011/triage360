@@ -22,6 +22,13 @@ describe("Login → ¿Olvidaste tu contraseña?", () => {
     expect(global.fetch.mock.calls[0][0]).toContain("/auth/v1/recover");
   });
 
+  it("muestra la frase completa del logo como texto (no recortada dentro del dibujo)", () => {
+    render(<Login onLogin={() => {}} />);
+    const frase = screen.getByText("Gestión clínica inteligente, donde la necesites");
+    expect(frase.tagName).toBe("P");
+    expect(screen.queryByText("GESTIÓN CLÍNICA INTELIGENTE")).toBeNull();
+  });
+
   it("muestra el aviso tras cambiar la contraseña", () => {
     render(<Login onLogin={() => {}} aviso="Contraseña actualizada. Ingresa con tu nueva contraseña." />);
     expect(screen.getByRole("status")).toHaveTextContent(/Contraseña actualizada/);

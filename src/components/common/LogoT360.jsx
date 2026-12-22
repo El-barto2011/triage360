@@ -4,6 +4,7 @@ import { C } from "../../config/theme";
 export const COLORES_TRIAJE = { verde: "#22C55E", amarillo: "#FBBF24", rojo: "#EF4444", cruz: "#0E7C6E" };
 
 /** Archivo del isotipo, copiado tal cual desde la página web (img/isotipo-triage360.svg). */
+export const LEMA_T360 = "Gestión clínica inteligente, donde la necesites";
 export const ISOTIPO_URL = "/img/isotipo-triage360.svg";
 
 /** Franja fina verde → amarillo → rojo, para dar color a encabezados sin recargar. */
