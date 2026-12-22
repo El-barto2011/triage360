@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { C, S } from "../../config/theme";
-import { FRANJA_TRIAJE } from "../common/LogoT360";
+import { FRANJA_TRIAJE, LEMA_T360 } from "../common/LogoT360";
 import { SUPABASE_URL, SUPABASE_KEY, saveSession, clearSession } from "../../config/supabase";
 import { solicitarRecuperacion } from "../../config/password";
 
@@ -78,7 +78,8 @@ export function Login({ onLogin, aviso = "" }) {
       <div style={{ width: 420, maxWidth: "100%", boxSizing: "border-box", padding: "clamp(24px, 7vw, 48px)", backgroundColor: C.surface, border: `1px solid ${C.border}`, borderRadius: 20, backgroundImage: FRANJA_TRIAJE, backgroundSize: "100% 5px", backgroundRepeat: "no-repeat", backgroundPosition: "top", overflow: "hidden" }}>
         <div style={{ textAlign: "center", marginBottom: 36 }}>
           {/* Logo animado: el anillo de triaje se dibuja verde→amarillo→rojo, late la cruz y aparece el nombre */}
-          <svg viewBox="0 0 320 100" xmlns="http://www.w3.org/2000/svg" className={anima ? "t360-anima" : ""} style={{ width: "100%", maxWidth: 300, margin: "0 auto 8px", display: "block" }}>
+          <div className={anima ? "t360-anima" : ""}>
+          <svg viewBox="0 0 320 92" xmlns="http://www.w3.org/2000/svg" style={{ width: "100%", maxWidth: 300, margin: "0 auto 4px", display: "block" }}>
             <style>{`
               @keyframes t360dibujar { from { stroke-dashoffset: 62.2; } to { stroke-dashoffset: 0; } }
               @keyframes t360pop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: scale(1); } }
@@ -111,10 +112,12 @@ export function Login({ onLogin, aviso = "" }) {
                 TRIAGE<tspan fill={C.accent}>360</tspan>
               </text>
             </g>
-            <g className="t360-tag">
-              <text x="105" y="74" fill={C.textMuted} fontSize="9" fontFamily="inherit" letterSpacing="3">GESTIÓN CLÍNICA INTELIGENTE</text>
-            </g>
           </svg>
+          {/* Frase en HTML (no dentro del SVG) para que nunca se corte: en pantallas angostas pasa a dos líneas */}
+          <p className="t360-tag" style={{ margin: "0 auto", maxWidth: 300, color: C.textMuted, fontSize: 12, fontWeight: 600, letterSpacing: 0.3, lineHeight: 1.4, textAlign: "center" }}>
+            {LEMA_T360}
+          </p>
+          </div>
         </div>
         {modo === "recuperar" && (
           <div style={{ fontSize: 13, color: C.textMuted, marginBottom: 16 }}>

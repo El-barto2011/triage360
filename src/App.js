@@ -10,7 +10,7 @@ import { RecuperarPassword } from "./components/auth/RecuperarPassword";
 import { FirmarConsentimiento } from "./components/auth/FirmarConsentimiento";
 import { leerRecuperacion } from "./config/password";
 import { SinPermiso } from "./components/common/SinPermiso";
-import { MarcaT360, FRANJA_TRIAJE } from "./components/common/LogoT360";
+import { MarcaT360, FRANJA_TRIAJE, LEMA_T360 } from "./components/common/LogoT360";
 import { Dashboard } from "./components/dashboard/Dashboard";
 import { VistaCarrosClinicosDB } from "./components/inventario/VistaCarrosClinicosDB";
 import { VistaBolsosMedicamentos } from "./components/inventario/VistaBolsosMedicamentos";
@@ -315,7 +315,7 @@ export default function App() {
         <div style={S.sidebar}>
           <div style={{ height: 4, background: FRANJA_TRIAJE }} aria-hidden="true" />
           <div style={{ ...S.logo, background: C.accentDim }}>
-            <MarcaT360 size={36} fontSize={19} subtitulo="Gestión clínica inteligente, donde la necesites" />
+            <MarcaT360 size={36} fontSize={19} subtitulo={LEMA_T360} />
           </div>
           <SelectorEvento />
           <nav style={S.nav}>
