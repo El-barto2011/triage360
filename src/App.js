@@ -268,7 +268,7 @@ export default function App() {
   /* ── Navegación agrupada: 5-6 secciones colapsables en vez de 22 ítems planos ── */
   const grupos = [
     { id: "g-general", label: "General", items: [
-      { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+      { id: "dashboard", label: "Inicio", icon: "dashboard" },
     ]},
     { id: "g-operacion", label: "Operación", items: [
       { id: "atenciones", label: "Atenciones", icon: "event" },
