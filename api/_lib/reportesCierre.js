@@ -15,9 +15,17 @@ import { construirPdfCierre } from '../../src/config/pdfCierre.js';
 const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
 const h = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export function destinatariosReporte(valor = process.env.REPORT_RECIPIENTS) {
-  const lista = String(valor || '').split(',').map(s => s.trim()).filter(Boolean);
-  return lista.filter(s => EMAIL_RE.test(s));
+// Destinatarios del PDF de cierre (pedido de Alfredo, 22-dic-2026): el correo que ya recibe
+// los reportes (REPORT_RECIPIENTS, hoy el de Francia) más alfredo.jara@sgtrumao.cl.
+// Para cambiarlos sin tocar código: definir REPORT_RECIPIENTS_CIERRE en Vercel
+// (correos separados por coma); si existe, reemplaza a esta lista.
+export const CIERRE_EXTRA_POR_DEFECTO = ['alfredo.jara@sgtrumao.cl'];
+const lista = (valor) => String(valor || '').split(',').map(s => s.trim()).filter(s => EMAIL_RE.test(s));
+
+export function destinatariosReporte(env = process.env) {
+  const propios = lista(env.REPORT_RECIPIENTS_CIERRE);
+  const todos = propios.length ? propios : [...lista(env.REPORT_RECIPIENTS), ...CIERRE_EXTRA_POR_DEFECTO];
+  return [...new Set(todos.map(s => s.toLowerCase()))];
 }
 
 function cliente() {
@@ -62,8 +70,8 @@ export async function enviarReportesPendientes({ ahora = new Date() } = {}) {
   const db = cliente();
   const destinatarios = destinatariosReporte();
   if (destinatarios.length === 0) {
-    console.error('REPORT_RECIPIENTS no está configurada en Vercel: reportes de cierre NO enviados.');
-    return { enviados: 0, errores: ['REPORT_RECIPIENTS vacía'] };
+    console.error('Sin destinatarios para el reporte de cierre: NO enviado.');
+    return { enviados: 0, errores: ['sin destinatarios'] };
   }
   const desde = new Date(ahora.getTime() - 3 * 86400000).toISOString();
   const pendientes = await db.pedir(
