@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { C } from "../../config/theme";
 import { sb } from "../../config/supabase";
-import { CAJONES_META } from "../../config/constants";
+import { CAJONES_META, estadoVenc, diasHastaVenc } from "../../config/constants";
+import { ModalRegistrarLote, ModalLotesInsumo } from "./RegistrarLote";
 import {
   useReactTable, getCoreRowModel, getSortedRowModel,
   getFilteredRowModel, getPaginationRowModel, flexRender,
@@ -12,7 +13,9 @@ import { Input } from "../ui/input";
 import { Badge } from "../ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { cn } from "../../lib/utils";
-import { ArrowUpDown, Search, Save, Pencil, X, Truck, AlertTriangle } from "lucide-react";
+import { ArrowUpDown, Search, Save, Pencil, X, ScanLine, Layers } from "lucide-react";
+
+const fechaCl = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("-") : "");
 
 const CARRO_COLORS = [C.blue, C.purple, C.orange, C.yellow, C.green, C.red, C.accent];
 
@@ -24,6 +27,8 @@ export function VistaCarrosClinicosDB({ usuario }) {
   const [editando,        setEditando]        = useState(null);
   const [formEdit,        setFormEdit]        = useState({});
   const [carrosPermitidos,setCarrosPermitidos]= useState([]);
+  const [registrar,       setRegistrar]       = useState(null);  // { insumo } o {} para elegir
+  const [verLotes,        setVerLotes]        = useState(null);  // insumo
 
   /* TanStack state */
   const [sorting,      setSorting]      = useState([]);
@@ -72,8 +77,9 @@ export function VistaCarrosClinicosDB({ usuario }) {
   /* ── Helpers (unchanged) ────────────────────────────── */
   const carroActual       = carros.filter(c => c.nombre === carroSel);
   const insumosCajon      = (id) => carroActual.filter(i => i.cajon === id);
-  const alertasCajon      = (id) => insumosCajon(id).filter(i => i.stock <= i.minimo).length;
-  const alertasCarro      = (n)  => carros.filter(c => c.nombre === n && c.stock <= c.minimo).length;
+  const conAlerta         = (i)  => i.stock <= i.minimo || estadoVenc(i.fecha_vencimiento) !== "ok";
+  const alertasCajon      = (id) => insumosCajon(id).filter(conAlerta).length;
+  const alertasCarro      = (n)  => carros.filter(c => c.nombre === n && conAlerta(c)).length;
   const carrosUnicos      = [...new Set(carros.map(c => c.nombre))];
   const toggleCajon       = (id) => { setCajonAbierto(p => p === id ? null : id); setGlobalFilter(""); setSorting([]); };
 
@@ -167,6 +173,30 @@ export function VistaCarrosClinicosDB({ usuario }) {
       cell: ({ row }) => <span className="text-xs text-muted-foreground">{row.original.unidad}</span>,
     },
     {
+      accessorFn: (row) => row.fecha_vencimiento || "9999-12-31",
+      id: "fecha_vencimiento",
+      header: ({ column }) => (
+        <button
+          className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider hover:text-foreground transition-colors"
+          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+        >
+          Vence <ArrowUpDown size={11} />
+        </button>
+      ),
+      cell: ({ row }) => {
+        const f = row.original.fecha_vencimiento;
+        if (!f) return <span className="text-xs text-muted-foreground">Sin fecha</span>;
+        const e = estadoVenc(f);
+        return (
+          <div className="flex flex-col">
+            <span className="text-xs">{fechaCl(f)}</span>
+            {e === "vencido" && <Badge variant="danger" className="text-xs w-fit">Vencido</Badge>}
+            {e === "proximo" && <Badge variant="warning" className="text-xs w-fit">{diasHastaVenc(f)} días</Badge>}
+          </div>
+        );
+      },
+    },
+    {
       id: "estado",
       header: () => <span className="text-xs font-bold uppercase tracking-wider">Estado</span>,
       cell: ({ row }) => {
@@ -194,9 +224,14 @@ export function VistaCarrosClinicosDB({ usuario }) {
           );
         }
         return (
-          <Button size="sm" variant="ghost" className="h-7 text-xs px-2" onClick={() => abrirEditar(ins)}>
-            <Pencil size={11} /> Editar
-          </Button>
+          <div className="flex gap-1.5">
+            <Button size="sm" variant="ghost" className="h-7 text-xs px-2" onClick={() => abrirEditar(ins)}>
+              <Pencil size={11} /> Editar
+            </Button>
+            <Button size="sm" variant="ghost" className="h-7 text-xs px-2" onClick={() => setVerLotes(ins)} aria-label={`Lotes de ${ins.nombre_insumo}`}>
+              <Layers size={11} /> Lotes
+            </Button>
+          </div>
         );
       },
     },
@@ -283,11 +318,18 @@ export function VistaCarrosClinicosDB({ usuario }) {
           <>
             {/* Header carro */}
             <Card style={{ borderLeft: `3px solid ${carroColor}` }}>
-              <CardContent className="p-5">
-                <h2 className="text-xl font-extrabold" style={{ color: carroColor }}>{carroSel}</h2>
-                <p className="text-xs mt-1" style={{ color: C.textMuted }}>
-                  {carroActual.length} medicamentos totales · {CAJONES_META.length} cajones
-                </p>
+              <CardContent className="p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-extrabold" style={{ color: carroColor }}>{carroSel}</h2>
+                  <p className="text-xs mt-1" style={{ color: C.textMuted }}>
+                    {carroActual.length} medicamentos totales · {CAJONES_META.length} cajones
+                  </p>
+                </div>
+                {esAdmin && (
+                  <Button variant="teal" className="h-10 px-4 text-sm" onClick={() => setRegistrar({})}>
+                    <ScanLine size={16} /> Escanear caja
+                  </Button>
+                )}
               </CardContent>
             </Card>
 
@@ -411,6 +453,26 @@ export function VistaCarrosClinicosDB({ usuario }) {
           </>
         )}
       </div>
+      {registrar && esAdmin && (
+        <ModalRegistrarLote
+          items={registrar.insumo ? [registrar.insumo] : carroActual}
+          insumoInicial={registrar.insumo}
+          titulo={registrar.insumo ? `${carroSel} · ${registrar.insumo.nombre_insumo}` : carroSel}
+          usuario={usuario}
+          onGuardado={cargarCarros}
+          onCerrar={() => setRegistrar(null)}
+        />
+      )}
+      {verLotes && !registrar && (
+        <ModalLotesInsumo
+          insumo={verLotes}
+          usuario={usuario}
+          puedeEditar={esAdmin}
+          onCambio={cargarCarros}
+          onAgregar={() => setRegistrar({ insumo: verLotes })}
+          onCerrar={() => setVerLotes(null)}
+        />
+      )}
     </div>
   );
 }
