@@ -1,21 +1,18 @@
 import { C } from "../../config/theme";
 
-/* Colores del triaje del logo de TRIAGE360 (los mismos del ícono de la app y del login). */
-export const COLORES_TRIAJE = { verde: "#34D88B", amarillo: "#FCD34D", rojo: "#F87171" };
+/* Colores del isotipo oficial de TRIAGE360 (el mismo archivo de triage360.cl). */
+export const COLORES_TRIAJE = { verde: "#22C55E", amarillo: "#FBBF24", rojo: "#EF4444", cruz: "#0E7C6E" };
+
+/** Archivo del isotipo, copiado tal cual desde la página web (img/isotipo-triage360.svg). */
+export const ISOTIPO_URL = "/img/isotipo-triage360.svg";
 
 /** Franja fina verde → amarillo → rojo, para dar color a encabezados sin recargar. */
 export const FRANJA_TRIAJE = `linear-gradient(90deg, ${COLORES_TRIAJE.verde} 0 33.4%, ${COLORES_TRIAJE.amarillo} 33.4% 66.7%, ${COLORES_TRIAJE.rojo} 66.7% 100%)`;
 
-/** La "pelotita": anillo de triaje (verde, amarillo, rojo) con la cruz al centro. */
+/** El isotipo oficial: anillo verde, amarillo y rojo con la cruz al centro. */
 export function LogoT360({ size = 32, titulo = "TRIAGE360" }) {
   return (
-    <svg width={size} height={size} viewBox="8 8 84 84" role="img" aria-label={titulo} style={{ flexShrink: 0, display: "block" }}>
-      <path d="M 50 16 A 34 34 0 0 1 82.92 58.51" fill="none" stroke={COLORES_TRIAJE.verde} strokeWidth="10" strokeLinecap="round" />
-      <path d="M 79.44 67 A 34 34 0 0 1 26.17 74.25" fill="none" stroke={COLORES_TRIAJE.amarillo} strokeWidth="10" strokeLinecap="round" />
-      <path d="M 20.56 67 A 34 34 0 0 1 40.92 17.24" fill="none" stroke={COLORES_TRIAJE.rojo} strokeWidth="10" strokeLinecap="round" />
-      <rect x="37" y="44" width="26" height="13" rx="3.5" fill={C.text} />
-      <rect x="43.5" y="37.5" width="13" height="26" rx="3.5" fill={C.text} />
-    </svg>
+    <img src={ISOTIPO_URL} width={size} height={size} alt={titulo} style={{ flexShrink: 0, display: "block" }} />
   );
 }
 
