@@ -10,6 +10,7 @@ import { RecuperarPassword } from "./components/auth/RecuperarPassword";
 import { FirmarConsentimiento } from "./components/auth/FirmarConsentimiento";
 import { leerRecuperacion } from "./config/password";
 import { SinPermiso } from "./components/common/SinPermiso";
+import { MarcaT360, FRANJA_TRIAJE } from "./components/common/LogoT360";
 import { Dashboard } from "./components/dashboard/Dashboard";
 import { VistaCarrosClinicosDB } from "./components/inventario/VistaCarrosClinicosDB";
 import { VistaBolsosMedicamentos } from "./components/inventario/VistaBolsosMedicamentos";
@@ -312,9 +313,9 @@ export default function App() {
 
       {!isMobile && (
         <div style={S.sidebar}>
-          <div style={S.logo}>
-            <div style={{ fontSize: 20, fontWeight: 900, color: C.accent, letterSpacing: 1, lineHeight: 1 }}>TRIAGE<span style={{ color: C.text }}>360</span></div>
-            <div style={{ fontSize: 11, color: C.textMuted, marginTop: 4 }}>Gestión clínica inteligente, donde la necesites</div>
+          <div style={{ height: 4, background: FRANJA_TRIAJE }} aria-hidden="true" />
+          <div style={{ ...S.logo, background: C.accentDim }}>
+            <MarcaT360 size={36} fontSize={19} subtitulo="Gestión clínica inteligente, donde la necesites" />
           </div>
           <SelectorEvento />
           <nav style={S.nav}>
@@ -352,8 +353,9 @@ export default function App() {
 
       {isMobile && (
         <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, position: "sticky", top: 0, zIndex: 100 }}>
-          <div style={{ padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div style={{ fontSize: 18, fontWeight: 900, color: C.accent, letterSpacing: 0.5 }}>TRIAGE<span style={{ color: C.text }}>360</span></div>
+          <div style={{ height: 3, background: FRANJA_TRIAJE }} aria-hidden="true" />
+          <div style={{ padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <MarcaT360 size={28} fontSize={17} />
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               {usuario?.profesion && (
                 <span style={{ fontSize: 10, color: C.textFaint, maxWidth: 110, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -599,6 +601,8 @@ export default function App() {
                   justifyContent: "center", padding: "10px 4px 8px", cursor: "pointer",
                   position: "relative", minHeight: 56,
                   color: tab === item.id ? C.accent : C.textFaint,
+                  boxShadow: tab === item.id ? `inset 0 3px 0 ${C.accent}` : "none",
+                  background: tab === item.id ? C.accentDim : "transparent",
                 }}
               >
                 {item.badge > 0 && (

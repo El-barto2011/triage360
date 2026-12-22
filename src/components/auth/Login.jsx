@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { C, S } from "../../config/theme";
+import { FRANJA_TRIAJE } from "../common/LogoT360";
 import { SUPABASE_URL, SUPABASE_KEY, saveSession, clearSession } from "../../config/supabase";
 import { solicitarRecuperacion } from "../../config/password";
 
@@ -73,8 +74,8 @@ export function Login({ onLogin, aviso = "" }) {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: C.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit", padding: 16, boxSizing: "border-box" }}>
-      <div style={{ width: 420, maxWidth: "100%", boxSizing: "border-box", padding: "clamp(24px, 7vw, 48px)", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 20 }}>
+    <div style={{ minHeight: "100vh", backgroundImage: `linear-gradient(180deg, ${C.accentDim} 0%, ${C.bg} 45%)`, backgroundColor: C.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "inherit", padding: 16, boxSizing: "border-box" }}>
+      <div style={{ width: 420, maxWidth: "100%", boxSizing: "border-box", padding: "clamp(24px, 7vw, 48px)", backgroundColor: C.surface, border: `1px solid ${C.border}`, borderRadius: 20, backgroundImage: FRANJA_TRIAJE, backgroundSize: "100% 5px", backgroundRepeat: "no-repeat", backgroundPosition: "top", overflow: "hidden" }}>
         <div style={{ textAlign: "center", marginBottom: 36 }}>
           {/* Logo animado: el anillo de triaje se dibuja verde→amarillo→rojo, late la cruz y aparece el nombre */}
           <svg viewBox="0 0 320 100" xmlns="http://www.w3.org/2000/svg" className={anima ? "t360-anima" : ""} style={{ width: "100%", maxWidth: 300, margin: "0 auto 8px", display: "block" }}>
@@ -97,13 +98,13 @@ export function Login({ onLogin, aviso = "" }) {
               }
             `}</style>
             <g>
-              <path className="t360-arco" d="M 50 16 A 34 34 0 0 1 82.92 58.51" fill="none" stroke="#34D88B" strokeWidth="10" strokeLinecap="round"/>
-              <path className="t360-arco t360-a2" d="M 79.44 67 A 34 34 0 0 1 26.17 74.25" fill="none" stroke="#FCD34D" strokeWidth="10" strokeLinecap="round"/>
-              <path className="t360-arco t360-a3" d="M 20.56 67 A 34 34 0 0 1 40.92 17.24" fill="none" stroke="#F87171" strokeWidth="10" strokeLinecap="round"/>
+              <path className="t360-arco" d="M 50 16 A 34 34 0 0 1 82.92 58.51" fill="none" stroke="#22C55E" strokeWidth="10" strokeLinecap="round"/>
+              <path className="t360-arco t360-a2" d="M 79.44 67 A 34 34 0 0 1 26.17 74.25" fill="none" stroke="#FBBF24" strokeWidth="10" strokeLinecap="round"/>
+              <path className="t360-arco t360-a3" d="M 20.56 67 A 34 34 0 0 1 40.92 17.24" fill="none" stroke="#EF4444" strokeWidth="10" strokeLinecap="round"/>
             </g>
             <g className="t360-cruz">
-              <rect x="37" y="44" width="26" height="13" rx="3.5" fill={C.text}/>
-              <rect x="43.5" y="37.5" width="13" height="26" rx="3.5" fill={C.text}/>
+              <rect x="37" y="44" width="26" height="13" rx="3.5" fill="#0E7C6E"/>
+              <rect x="43.5" y="37.5" width="13" height="26" rx="3.5" fill="#0E7C6E"/>
             </g>
             <g className="t360-nombre">
               <text x="104" y="56" fill={C.text} fontSize="27" fontFamily="inherit" fontWeight="800" letterSpacing="-0.5">
