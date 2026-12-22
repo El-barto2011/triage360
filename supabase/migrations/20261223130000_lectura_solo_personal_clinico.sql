@@ -7,7 +7,7 @@
 -- Las funciones fn_registrar_descarga (solo administradores) y fn_registrar_lectura_ficha (personal
 -- clínico) comprueban el perfil, y fn_registrar_consumos queda solo para la base (disparadores).
 --
--- NO APLICADA: se aplica solo con aprobación, y DESPUÉS de 20261223120000.
+-- APLICADA en producción el 2026-12-22, después de 20261223120000 (solo cambia este comentario).
 -- Para volver atrás: recrear cada política con el nombre y la condición que figuran en
 -- "Política anterior" y reaplicar las funciones desde sus migraciones de origen.
 -- ════════════════════════════════════════════════════════════

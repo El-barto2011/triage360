@@ -83,9 +83,9 @@ describe("funciones", () => {
 });
 
 describe("orden y estado", () => {
-  it("va después de la migración del historial y queda marcada como no aplicada", () => {
+  it("va después de la migración del historial y queda marcada como aplicada", () => {
     expect("20261223130000_lectura_solo_personal_clinico.sql" > "20261223120000_historial_paciente_solo_personal_clinico.sql").toBe(true);
-    expect(sql).toMatch(/NO APLICADA/);
+    expect(sql).toMatch(/APLICADA en producción/);
     expect(sql).toMatch(/begin;[\s\S]*commit;/);
   });
 });
