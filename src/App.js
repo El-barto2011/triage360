@@ -268,7 +268,7 @@ export default function App() {
   /* ── Navegación agrupada: 5-6 secciones colapsables en vez de 22 ítems planos ── */
   const grupos = [
     { id: "g-general", label: "General", items: [
-      { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+      { id: "dashboard", label: "Inicio", icon: "dashboard" },
     ]},
     { id: "g-operacion", label: "Operación", items: [
       { id: "atenciones", label: "Atenciones", icon: "event" },
@@ -360,7 +360,7 @@ export default function App() {
                   {usuario.profesion}
                 </span>
               )}
-              <button style={{ ...S.btn("ghost"), fontSize: 11, padding: "6px 12px" }} onClick={handleLogout}>Salir</button>
+              <button style={{ ...S.btn("ghost"), fontSize: 13, padding: "10px 14px", minHeight: 40 }} onClick={handleLogout}>Salir</button>
             </div>
           </div>
           <SelectorEvento />

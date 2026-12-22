@@ -240,7 +240,7 @@ export function Dashboard({ carros, usuario, esAdmin, permisos, onNavigate }) {
       {/* ── Header ─────────────────────────────────────────── */}
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: C.text }}>
-          {esAdmin ? "Dashboard Operacional" : `Bienvenido/a, ${usuario?.nombre?.split(" ")[0]}`}
+          {esAdmin ? "Inicio" : `Bienvenido/a, ${usuario?.nombre?.split(" ")[0]}`}
         </h1>
         <p className="mt-1 text-sm" style={{ color: C.textMuted }}>
           {esAdmin
